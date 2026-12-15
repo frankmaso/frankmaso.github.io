@@ -58,6 +58,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #ind .b{left:8%;bottom:8%;transform:scaleX(-1) rotate(-40deg)}
 #ind .c{left:50%;top:50%;transform:translate(-50%,-50%);width:clamp(70px,11vw,130px)}
 #ind .c circle{fill:none;stroke:#ff5a46;stroke-width:6}
+#ind svg.fast{filter:drop-shadow(0 0 10px #ffa020) drop-shadow(0 0 22px #ffa020)}
+#ind svg.fast path,#ind svg.fast circle{stroke:#ffd23a}
+#ind svg.fast.show{animation-duration:.1s}
 #ind svg.show{opacity:1;animation:pulse .28s ease-in-out infinite alternate}
 @keyframes pulse{to{filter:drop-shadow(0 0 4px #ff2a1a) drop-shadow(0 0 40px #ff2a1a)}}
 #hint{position:fixed;left:0;right:0;bottom:18px;text-align:center;font-size:16px;color:var(--dim);pointer-events:none;text-shadow:0 1px 8px #000;padding:0 200px}
@@ -159,7 +162,7 @@ input[type=range]{accent-color:var(--acc);width:120px}
     <div class="how">
       <div><svg viewBox="0 0 40 40" fill="none" stroke="#8cc6ff" stroke-width="2.4" stroke-linecap="round"><rect x="11" y="14" width="18" height="16" rx="6"/><path d="M15 14v-3M20 14v-4M25 14v-3M11 20h-3"/><path d="M20 10V2" stroke="#45a8ff" stroke-width="3.4"/></svg><b>Pugno chiuso</b>Accendi la lama. Ruota il polso per orientarla, avvicina la mano allo schermo per allungare il colpo.</div>
       <div><svg viewBox="0 0 40 40" fill="none" stroke="#8cc6ff" stroke-width="2.4" stroke-linecap="round"><path d="M12 22V9M17 20V5M22 20V5M27 21V8M12 22c0 8 4 12 9 12s9-4 9-10v-6"/><path d="M33 10l4-3M34 16h5M33 22l4 3" stroke="#45a8ff"/></svg><b>Mano aperta</b>Spinta di Forza: respinge colpi e nemici. Con due mani: una tiene la lama, l'altra usa la Forza.</div>
-      <div><svg viewBox="0 0 40 40" fill="none" stroke="#8cc6ff" stroke-width="2.4" stroke-linecap="round"><path d="M6 34L30 8" stroke="#45a8ff" stroke-width="3.4"/><path d="M20 30l12-4M26 18l10 2" stroke="#ff5a46"/></svg><b>Para e colpisci</b>Le frecce rosse dicono da dove arriva l'attacco: metti la lama da quel lato prima che ti raggiunga.</div>
+      <div><svg viewBox="0 0 40 40" fill="none" stroke="#8cc6ff" stroke-width="2.4" stroke-linecap="round"><path d="M6 34L30 8" stroke="#45a8ff" stroke-width="3.4"/><path d="M20 30l12-4M26 18l10 2" stroke="#ff5a46"/></svg><b>Para e colpisci</b>Frecce rosse: colpo lento. Gialle: rapido, raffica o finta. Vai incontro al colpo per sbilanciarlo, poi contrattacca.</div>
     </div>
     <div class="opts">
       <div class="sw" id="colors" aria-label="Colore della lama"><span>Lama</span></div>
@@ -625,7 +628,7 @@ function addScore(n,txt,col){const v=Math.round(n*mult());G.score+=v;if(txt)pop(
 function hurt(n){if(G.state!=='play')return;G.hp=Math.max(0,G.hp-n);G.combo=0;flashA=.9;G.shake=Math.max(G.shake,.6);sfx.hurt();G.stats.subiti=(G.stats.subiti||0)+1;if(G.hp<=0)endMode(false)}
 function hint(t){$('#hint').textContent=t}
 const indEls={r:$('#ind .r'),l:$('#ind .l'),t:$('#ind .t'),b:$('#ind .b'),c:$('#ind .c')};
-function showInd(k){for(const n in indEls)indEls[n].classList.toggle('show',n===k)}
+function showInd(k,fast){for(const n in indEls){indEls[n].classList.toggle('show',n===k);indEls[n].classList.toggle('fast',!!fast&&n===k)}}
 function updHud(dt){
   $('#hpb').style.width=G.hp+'%';$('#hpt').textContent=Math.ceil(G.hp);$('#hpb').style.background=G.hp<30?'#ff5a46':'#5be39a';
   $('#fpb').style.width=G.force+'%';$('#fpt').textContent=Math.floor(G.force);
@@ -1010,45 +1013,54 @@ const Duel={name:'Duello',key:'duel',
     this.sab=new Saber('#ff2418',true,1.15);scene.add(this.sab.group);this.sab.on=false;
     this.hand=V(...GUARD.slice(0,3));this.dir=V(...GUARD.slice(3)).normalize();this.lh=V(-.3,1.0,.1);
     this.max=8;this.hp=8;this.state='intro';this.st=0;this.u=0;this.atk=null;this.p2=false;this.p3=false;this.rhits=0;this.combo=0;
+    this.plan=[];this.chainN=0;this.chainBlocked=0;this.bonusHits=0;this.gh=0;this.ghT=0;this.openT=0;this.sp='slow';this.feintK=null;
     this.alive=true;this.noReturn=false;bossBar(this.hp,this.max);
     banner('Il Cavaliere Cremisi','Para i suoi attacchi, poi colpisci quando è scoperto',3.2,'#ffb0a6');
     G.timers.push({t:3.4,fn:()=>banner('Attacco dall\'alto',G.input==='hand'?'Ruota il polso: lama orizzontale sopra la testa':'Porta il mouse in alto: la lama diventa orizzontale',2.6)});
+    G.timers.push({t:6.6,fn:()=>banner('Parata decisa','Vai incontro al colpo con la lama: lo sbilanci e puoi colpirlo due volte',3,'#9fe6ff')});
+    G.timers.push({t:10.4,fn:()=>banner('Frecce gialle','Colpi rapidi, finte e raffiche: tieniti pronto',2.6,'#ffd27a')});
     this.aimPoint=()=>V(this.root.x,1.4,this.root.z);
     this.boltHit=b=>segSeg(b.prev,b.pos,_g.set(this.root.x,.9,this.root.z),_c.set(this.root.x,1.75,this.root.z).clone(),C1,C2)<.4;
     this.onBolt=b=>{const p=C2.clone();if(['ranged','retreat','advance'].includes(this.state)&&this.rhits<2){this.rhits++;this.damage(p,'Colpito di rimbalzo!')}
       else{sparks.emit(p,20,0xff5030,3,.4);sfx.deflect()}}},
   phase(){return this.p3?3:this.p2?2:1},
   targets(){return[this]},
-  damage(p,txt){this.hp--;bossBar(this.hp,this.max);sparks.emit(p,60,0xff7a30,4.5,.8);sparks.emit(p,20,0xffffff,3,.4);flashLight(p,0xff6020,30);sfx.hit();G.shake=Math.max(G.shake,.35);
+  damage(p,txt){const ctr=this.state==='stagger'||this.openT<.45;if(ctr&&this.hp>1){txt='Contrattacco!';addScore(150,null);G.slowT=Math.max(G.slowT||0,.22)}G.hitStop=.06;this.hp--;bossBar(this.hp,this.max);sparks.emit(p,60,0xff7a30,4.5,.8);sparks.emit(p,20,0xffffff,3,.4);flashLight(p,0xff6020,30);sfx.hit();G.shake=Math.max(G.shake,.35);
     addScore(250,txt,'#ffd27a');G.stats.colpi=(G.stats.colpi||0)+1;
     if(this.hp<=0){this.state='dead';this.alive=false;this.st=0;this.sab.on=false;sfx.retract();showInd(null);G.timers.push({t:2.2,fn:()=>endMode(true)});banner('Vittoria','Il Cavaliere Cremisi è caduto',3,'#bfe0ff');return}
-    this.state='hit';this.st=.5;this.root.z-=.35},
-  onForce(){if(['windup'].includes(this.state)){this.state='stagger';this.st=.35;this.openBonus=.4;this.root.z-=.5;showInd(null);pop('Interrotto!','#bfe0ff');addScore(60,null)}
+    this.state='hit';this.st=this.bonusHits>0?.25:.5;this.root.z-=.35},
+  onForce(){if(['windup','recoil'].includes(this.state)){this.plan=[];this.state='stagger';this.st=.35;this.openBonus=.4;this.root.z-=.5;showInd(null);pop('Interrotto!','#bfe0ff');addScore(60,null)}
     else if(['idle','recover','strike'].includes(this.state)){this.root.z-=.3;pop('Resiste alla Forza','#ffb0a6')}},
-  update(dt){const S=this,ph=this.phase(),R=this.root;this.st-=dt;
+  update(dt){const S=this,ph=this.phase(),R=this.root;this.st-=dt;this.openT+=dt;
     const toward=(arr,rate)=>{const k=1-Math.exp(-dt*rate);S.hand.lerp(_a.set(arr[0],arr[1],arr[2]),k);S.dir.lerp(_b.set(arr[3],arr[4],arr[5]).normalize(),k).normalize()};
-    const wind=[.85,.68,.52][ph-1],sdur=[.32,.28,.24][ph-1],openD=[1.35,1.15,.95][ph-1];
+    const openD=[1.35,1.15,.95][ph-1],fastS=this.sp!=='slow';
     switch(this.state){
       case'intro':{R.z=Math.min(KN_Z,R.z+dt*2.2);R.x=Math.sin(G.time*2)*.05;toward(GUARD,4);
         if(R.z>-6&&!this.sab.on){this.sab.on=true;sfx.ignite()}if(R.z>=KN_Z){this.state='idle';this.st=1}break}
-      case'idle':{toward(GUARD,8);R.z=lerp(R.z,KN_Z,1-Math.exp(-dt*3));R.x=Math.sin(G.time*.8)*.18;
-        if(this.st<=0){this.startAtk()}break}
-      case'windup':{toward(this.atk.w,9);if(this.st<=0){this.state='strike';this.u=0;this.blocked=false;this.done=false;sfx.swing()}break}
-      case'strike':{const a=this.atk,pu=this.u;this.u=Math.min(1,this.u+dt/sdur);
+      case'idle':{toward(GUARD,8);R.z=lerp(R.z,KN_Z,1-Math.exp(-dt*3));R.x=lerp(R.x,Math.sin(G.time*.8)*.22,1-Math.exp(-dt*4));
+        if(this.st<=0){this.makePlan();this.nextAtk()}break}
+      case'windup':{let a=this.atk;
+        if(this.feintK){if(this.st>this.wTot*.5)a=this.feintK;else if(!this.feinted){this.feinted=true;showInd(this.atk.ind,true);sfx.tone('square',640,240,.1,.07);pop('Finta!','#ffd27a')}}
+        toward(a.w,fastS?15:9);if(fastS)R.z=lerp(R.z,KN_Z+.12,1-Math.exp(-dt*6));
+        if(this.st<=0){this.state='strike';this.u=0;this.blocked=false;this.done=false;this.feintK=null;sfx.swing()}break}
+      case'strike':{const a=this.atk,pu=this.u,sdur=(fastS?[.22,.2,.18]:[.32,.28,.25])[ph-1];this.u=Math.min(1,this.u+dt/sdur);
         for(let k=1;k<=4&&!this.blocked&&!this.done;k++){const uu=lerp(pu,this.u,k/4);if(uu>a.hit+(a.win||.05))break;
           poseAt(a,uu,_d,_e);const hb=_d.clone().add(R),tp=hb.clone().addScaledVector(_e,1.15);
           const pb=_f.copy(saber.pBase).lerp(saber.base,k/4).clone(),pt=_g.copy(saber.pTip).lerp(saber.tip,k/4).clone();
           const okDir=!a.needH||Math.abs(saber.dir.y)<.78;
           if(saber.ign>.6&&okDir&&segSeg(hb,tp,pb,pt,C1,C2)<.15){this.blocked=true;this.onBlock(C1.clone().lerp(C2,.5))}}
-        if(!this.blocked){if(!this.done&&this.u>=a.hit){this.done=true;hurt([16,18,20][ph-1]);pop('Colpito','#ff8a7a')}
-          poseAt(a,this.u,this.hand,this.dir);if(this.u>=1){this.state='recover';this.st=.55;showInd(null)}}
+        if(!this.blocked){if(!this.done&&this.u>=a.hit){this.done=true;hurt({slow:[16,18,20],fast:[12,14,16],chain:[10,12,13],feint:[14,16,18]}[this.sp][ph-1]);pop('Colpito','#ff8a7a')}
+          poseAt(a,this.u,this.hand,this.dir);if(this.u>=1){if(this.plan.length)this.nextAtk();else{this.state='recover';this.st=.5;showInd(null)}}}
         break}
-      case'stagger':{toward(OPEN,14);if(this.st<=0){this.state='open';this.st=openD+(this.openBonus||0);this.openBonus=0;pop('Ora! Colpisci','#bfe0ff')}break}
-      case'open':{toward(OPEN,10);R.z=lerp(R.z,KN_Z+.14,1-Math.exp(-dt*4));this.k.visor.emissiveIntensity=.6;if(this.st<=0){this.state='recover';this.st=.45}break}
-      case'hit':{toward(OPEN,10);if(this.st<=0){this.state='recover';this.st=.5;
-          if(!this.p2&&this.hp<=5){this.p2=true;this.toRanged(5)}else if(!this.p3&&this.hp<=2){this.p3=true;this.toRanged(7)}}break}
+      case'recoil':{toward(OPEN,16);R.z=lerp(R.z,KN_Z-.1,1-Math.exp(-dt*8));if(this.st<=0)this.nextAtk();break}
+      case'stagger':{toward(OPEN,14);if(this.st<=0){this.state='open';this.openT=0;this.st=openD+(this.openBonus||0);this.openBonus=0;pop(this.bonusHits?'Sbilanciato! Colpisci':'Ora! Colpisci','#bfe0ff')}break}
+      case'open':{toward(OPEN,10);R.z=lerp(R.z,KN_Z+.14,1-Math.exp(-dt*4));this.k.visor.emissiveIntensity=.6;if(this.st<=0){this.bonusHits=0;this.state='recover';this.st=.45}break}
+      case'hit':{toward(OPEN,10);if(this.st<=0){
+          if(!this.p2&&this.hp<=5){this.p2=true;this.bonusHits=0;this.toRanged(5)}else if(!this.p3&&this.hp<=2){this.p3=true;this.bonusHits=0;this.toRanged(7)}
+          else if(this.bonusHits>0){this.bonusHits--;this.state='open';this.openT=1;this.st=.8;pop('Ancora!','#9fe6ff')}
+          else{this.state='recover';this.st=.5}}break}
       case'recover':{toward(GUARD,7);R.z=lerp(R.z,KN_Z,1-Math.exp(-dt*3));this.k.visor.emissiveIntensity=3;
-        if(this.st<=0){if(ph>=3&&this.combo<1&&Math.random()<.55){this.combo++;this.startAtk(.7)}else{this.combo=0;this.state='idle';this.st=rand([.9,.7,.5][ph-1],[1.6,1.2,.9][ph-1])}}break}
+        if(this.st<=0){this.state='idle';this.st=rand([.8,.55,.4][ph-1],[1.4,1.0,.75][ph-1])}break}
       case'retreat':{toward(GUARD,6);R.z=Math.max(-7,R.z-dt*6);R.y=Math.sin(clamp((R.z+1.5)/-5.5,0,1)*Math.PI)*.8;if(R.z<=-7){R.y=0;this.state='ranged';this.st=.8}break}
       case'ranged':{toward(GUARD,6);const o=this.k.orb;
         if(this.st<.65&&this.st>0){o.material.opacity=1-this.st/.65;o.scale.setScalar(.04+.1*(1-this.st/.65))}
@@ -1066,15 +1078,35 @@ const Duel={name:'Duello',key:'duel',
       const d=segSeg(saber.base,saber.tip,_g.set(R.x,.85,R.z),_c.set(R.x,1.75,R.z).clone(),C1,C2);
       if(d<.4){G.swingCd=.4;const p=C1.clone();
         if(this.state==='open'||this.state==='stagger')this.damage(p,'Colpito!');
-        else{sparks.emit(p,30,0xffb0a0,3.5,.45);flashLight(p,0xff8060,15);sfx.clash();pop('Parato dal Cavaliere','#ffb0a6');G.shake=Math.max(G.shake,.15)}}}
+        else{sparks.emit(p,30,0xffb0a0,3.5,.45);flashLight(p,0xff8060,15);sfx.clash();pop('Parato dal Cavaliere','#ffb0a6');G.shake=Math.max(G.shake,.15);G.hitStop=.04;
+          if(G.time-this.ghT>1.6)this.gh=0;this.gh++;this.ghT=G.time;
+          if(this.gh>=2&&['idle','recover'].includes(this.state)){this.gh=0;this.plan=[{k:pick(['destra','sinistra','affondo']),sp:'fast'}];this.chainN=1;this.chainBlocked=0;banner('Contrattacco del Cavaliere','',1,'#ff8a7a');this.nextAtk(.75)}}}}
     // blades touching while idle: cosmetic sparks
     if(saber.ign>.6&&this.sab.ign>.6&&['idle','recover','windup'].includes(this.state)&&G.swingCd<=0){
       if(segSeg(saber.base,saber.tip,this.sab.base,this.sab.tip,C1,C2)<.06&&saber.tipSpeed>1){G.swingCd=.25;const p=C1.clone().lerp(C2,.5);sparks.emit(p,20,0xffffff,2.5,.35);sfx.clash()}}
     $('#mstat').textContent=['','Fase 1','Fase 2','Fase finale'][ph]},
-  startAtk(scale=1){const ph=this.phase(),pool=ph===1?['destra','sinistra','alto','destra','sinistra']:['destra','sinistra','alto','affondo','basso'];
-    let k=pick(pool);if(k===this.lastK&&Math.random()<.6)k=pick(pool);this.lastK=k;this.atk=ATK[k];this.state='windup';this.st=[.85,.68,.52][ph-1]*scale;showInd(this.atk.ind);sfx.tone('sawtooth',90,160,.3,.08)},
-  onBlock(p){sparks.emit(p,60,0xffffff,4.5,.55);sparks.emit(p,30,0xff5030,3,.5);sparks.emit(p,30,saber.color,3,.5);flashLight(p,0xffffff,40);sfx.clash();G.shake=Math.max(G.shake,.35);
-    showInd(null);this.state='stagger';this.st=.3;this.root.z-=.15;G.combo++;addScore(60,'Parata!','#bfe0ff');G.stats.parate=(G.stats.parate||0)+1},
+  makePlan(){const ph=this.phase(),r=Math.random(),P=[[.55,.3,.15],[.3,.25,.3],[.15,.25,.4]][ph-1];
+    const pool=ph===1?['destra','sinistra','alto']:['destra','sinistra','alto','affondo','basso'];
+    const nk=prev=>{let k,n=0;do k=pick(pool);while(prev&&(k===prev||ATK[k].ind===ATK[prev].ind)&&n++<20);return k};
+    let pl=[];
+    if(r<P[0])pl=[{k:nk(this.lastK),sp:'slow'}];
+    else if(r<P[0]+P[1])pl=[{k:nk(this.lastK),sp:'fast'}];
+    else if(r<P[0]+P[1]+P[2]){const n=ph===1?2:ph===2?2+(Math.random()<.5?1:0):3+(Math.random()<.5?1:0);let pk=this.lastK;for(let i=0;i<n;i++){pk=nk(pk);pl.push({k:pk,sp:i?'chain':'fast'})}}
+    else{const f=nk(this.lastK);pl=[{k:nk(f),sp:'feint',fk:f}]}
+    this.lastK=pl[pl.length-1].k;this.plan=pl;this.chainN=pl.length;this.chainBlocked=0},
+  nextAtk(scale=1){const step=this.plan.shift();if(!step){this.state='recover';this.st=.4;showInd(null);return}
+    const ph=this.phase();this.sp=step.sp;this.atk=ATK[step.k];this.feintK=step.fk?ATK[step.fk]:null;this.feinted=false;
+    const W={slow:[.85,.72,.6],fast:[.46,.4,.34],chain:[.44,.38,.32],feint:[.95,.82,.72]}[step.sp][ph-1]*scale;
+    this.state='windup';this.st=W;this.wTot=W;showInd((this.feintK||this.atk).ind,step.sp!=='slow');
+    if(step.sp==='slow')sfx.tone('sawtooth',90,160,.3,.08);else sfx.tone('square',260,560,.1,.06)},
+  onBlock(p){const perfect=saber.tipSpeed>2.4;
+    sparks.emit(p,perfect?110:60,0xffffff,perfect?6:4.5,.6);sparks.emit(p,30,0xff5030,3,.5);sparks.emit(p,perfect?60:30,saber.color,3.5,.5);flashLight(p,0xffffff,perfect?70:40);sfx.clash();
+    G.shake=Math.max(G.shake,perfect?.5:.3);G.hitStop=perfect?.09:.045;G.combo++;G.stats.parate=(G.stats.parate||0)+1;this.chainBlocked++;showInd(null);
+    if(perfect){G.slowT=.5;addScore(120,'Parata perfetta!','#9fe6ff');this.plan=[];this.bonusHits=1;this.openBonus=.45;this.state='stagger';this.st=.32;this.root.z-=.3;return}
+    addScore(60,'Parata!','#bfe0ff');
+    if(this.plan.length){this.state='recoil';this.st=.1;this.root.z-=.05;return}
+    if(this.chainN>1&&this.chainBlocked>=this.chainN){addScore(100,'Raffica parata!','#9fe6ff');this.openBonus=.35;if(this.chainN>=3)this.bonusHits=1}
+    this.state='stagger';this.st=.3;this.root.z-=.15},
   toRanged(n){this.state='retreat';this.shots=n;this.rhits=0;banner(this.p3?'Furia del Cavaliere':'Il Cavaliere si allontana','Respingi le sfere rosse contro di lui',2.4,'#ffb0a6')},
   cleanup(){if(this.k){scene.remove(this.k.g);scene.remove(this.shadow);scene.remove(this.lev);scene.remove(this.sab.group);sfx.setHum(sfx.hum2,0,0)}this.k=null;bossBar(null);showInd(null)},
   result(win){return{title:win?'Hai sconfitto il Cavaliere':'Il Cavaliere ha vinto',stats:[['Parate',G.stats.parate||0],['Colpi a segno',G.stats.colpi||0],['Colpi subiti',G.stats.subiti||0]]}}};
@@ -1166,10 +1198,11 @@ function frame(now){
   if(saber.tipSpeed>5.5&&saber.ign>.9&&G.time-(G.lastSw||0)>.35){G.lastSw=G.time;sfx.swing()}
   // game
   G.swingCd-=dt;
+  G.hitStop=Math.max(0,(G.hitStop||0)-dt);G.slowT=Math.max(0,(G.slowT||0)-dt);const gdt=G.hitStop>0?0:dt*(G.slowT>0?.35:1);
   for(let i=G.timers.length-1;i>=0;i--){const t=G.timers[i];t.t-=dt;if(t.t<=0){G.timers.splice(i,1);t.fn()}}
-  if(G.state==='play'){G.force=Math.min(100,G.force+dt*14);if(G.mode)G.mode.update(dt)}
-  else if((G.state==='dying'||G.state==='result')&&G.mode&&G.mode.key==='duel'&&Duel.k){Duel.update(dt)}
-  updBolts(dt);sparks.update(dt);updDebris(dt);updWaves(dt);updPanels(dt);updAtmos(dt);
+  if(G.state==='play'){G.force=Math.min(100,G.force+dt*14);if(G.mode)G.mode.update(gdt)}
+  else if((G.state==='dying'||G.state==='result')&&G.mode&&G.mode.key==='duel'&&Duel.k){Duel.update(gdt)}
+  updBolts(gdt);sparks.update(gdt);updDebris(dt);updWaves(dt);updPanels(dt);updAtmos(dt);
   for(const l of flashes)l.intensity*=Math.exp(-dt*9);
   // world anim
   updEnv(dt);
