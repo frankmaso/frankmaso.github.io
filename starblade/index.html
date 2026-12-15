@@ -135,6 +135,8 @@ input[type=range]{accent-color:var(--acc);width:120px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<!-- Statistiche anonime senza cookie (GoatCounter) -->
+<script data-goatcounter="https://frankmaso.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
 <canvas id="c" aria-label="Scena di gioco 3D"></canvas>
@@ -1472,12 +1474,14 @@ function goMenu(){setMenuRes(true);cleanupAll();clearPanels();G.state='menu';G.d
   const ek=Object.keys(ENVS),nx=ek[(ek.indexOf(envKey)+1)%ek.length];
   addPanel('Arena',ENVS[envKey].name+'. Colpisci per cambiare','#c9a0ff',...L.ar,()=>{setEnv(nx);goMenu()},null,L.s);
   hint(G.input==='hand'?'Accendi la lama (pugno) e colpisci un pannello per scegliere':'Clicca un pannello, oppure taglialo con la lama')}
-function startMode(k){setMenuRes(false);cleanupAll();clearPanels();$('#over').classList.remove('on');
+function startMode(k){setMenuRes(false);track('partita-'+k,'Partita: '+(MODES[k]?MODES[k].name:k));cleanupAll();clearPanels();$('#over').classList.remove('on');
   G.hp=100;G.force=100;G.score=0;G.combo=0;G.stats={};G.dead=0;G.state='play';G.lastMode=k;G.mode=MODES[k];
   $('#mname').textContent=G.mode.name;$('#hud').classList.add('on');$('#btnbar').classList.add('on');if(isTouch&&G.input==='mouse'){$('#forceBtn').style.display='block';$('#gripBtn').style.display='block'}
   $('#cbar').hidden=!Dual.unlocked;
   hint('');setAtmos(k);G.mode.start();if(k==='waves')Waves.newWave()}
-function endMode(win){if(G.state!=='play')return;G.state=win?'result':'dying';G.dead=0;const m=G.mode,k=m.key;
+// Eventi anonimi per GoatCounter; se lo script è bloccato (es. adblock) non succede nulla
+function track(path,title){try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path,title:title||path,event:true})}catch(e){}}
+function endMode(win){if(G.state!=='play')return;G.state=win?'result':'dying';G.dead=0;const m=G.mode,k=m.key;track(`fine-${k}-${win?'vinta':'persa'}`,`${m.name}: ${win?'vinta':'persa'}`);
   const best=G.best[k]||0,isBest=G.score>best;if(isBest){G.best[k]=G.score;store.set('best',G.best)}
   showInd(null);$('#forceBtn').style.display='none';$('#gripBtn').style.display='none';$('#dualBtn').style.display='none';Grip.reset();
   const show=()=>{G.state='result';const r=m.result(win);$('#otitle').textContent=r.title;$('#otitle').style.color=win?'#bfe0ff':'#ffb0a6';
@@ -1488,8 +1492,8 @@ function endMode(win){if(G.state!=='play')return;G.state=win?'result':'dying';G.
 $('#bRetry').onclick=()=>{sfx.ui();if(G.lastMode)startMode(G.lastMode)};
 $('#bMenu').onclick=()=>{sfx.ui();goMenu()};
 $('#menuBtn').onclick=()=>{sfx.ui();goMenu()};
-$('#bHand').onclick=()=>startHand();
-$('#bMouse').onclick=()=>{sfx.init();G.input='mouse';$('#start').classList.remove('on');$('#err').textContent='';goMenu()};
+$('#bHand').onclick=()=>{track('controllo-mano','Gioca con la mano');startHand()};
+$('#bMouse').onclick=()=>{track('controllo-mouse','Gioca con mouse o touch');sfx.init();G.input='mouse';$('#start').classList.remove('on');$('#err').textContent='';goMenu()};
 // options
 {const w=$('#colors');for(const [n,c] of COLORS){const b=document.createElement('button');b.type='button';b.title=n;b.setAttribute('aria-label','Lama '+n);b.style.background=c;b.style.color=c;b.setAttribute('aria-pressed',String(c===G.color));
   b.onclick=()=>{G.color=c;store.set('color',c);saber.setColor(c);saber2.setColor(c);trail.mat.uniforms.uC.value.set(c).multiplyScalar(1.4);w.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};w.append(b)}
