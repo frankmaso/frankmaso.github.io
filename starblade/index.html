@@ -194,6 +194,7 @@ const _a=V(),_b=V(),_c=V(),_d=V(),_e=V(),_f=V(),_g=V(),C1=V(),C2=V();
 const store={get(k,d){try{const v=localStorage.getItem('lamaStellare.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('lamaStellare.'+k,JSON.stringify(v))}catch(e){}}};
 
 /* closest distance between segments p1q1 and p2q2 (o1,o2 get the closest points) */
+function lerpAng(a,b,t){const d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+d*t}
 function segSeg(p1,q1,p2,q2,o1=C1,o2=C2){
   const d1=_a.subVectors(q1,p1),d2=_b.subVectors(q2,p2),r=_c.subVectors(p1,p2);
   const a=d1.dot(d1),e=d2.dot(d2),f=d2.dot(r);let s,t;
@@ -765,7 +766,7 @@ function makeDrone(){
   const thr=new THREE.Mesh(tipGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(.3,.6,1).multiplyScalar(2),transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));thr.scale.set(.06,.03,.06);thr.position.y=-.18;g.add(thr);
   return{g,eyeM,glow}}
 const Training={name:'Addestramento',key:'training',
-  start(){this.d=makeDrone();scene.add(this.d.g);this.t=0;this.fire=5.5;this.tele=false;this.dur=90;this.stun=0;this.kv=V();
+  start(){this.d=makeDrone();scene.add(this.d.g);this.t=0;this.fire=5.5;this.lvl=1;this.mt=0;this.burst=0;this.tele=false;this.dur=90;this.stun=0;this.kv=V();
     const d=this.d;this.target={alive:true,noReturn:false,aimPoint:()=>d.g.position,boltHit:b=>pointSeg(d.g.position,b.prev,b.pos)<.3,onBolt:b=>this.onBolt(b)};
     const tips=G.input==='hand'?[[.2,'Chiudi il pugno','La lama si accende'],[3,'Para i colpi rossi','Metti la lama sulla loro traiettoria'],[6.5,'Mano aperta','Spinta di Forza: respinge i colpi']]
       :[[.2,'Muovi il mouse','La lama segue il puntatore. In alto diventa orizzontale'],[3,'Para i colpi rossi','Metti la lama sulla loro traiettoria'],[6.5,'Tasto destro o Spazio','Spinta di Forza: respinge i colpi']];
@@ -774,21 +775,25 @@ const Training={name:'Addestramento',key:'training',
   onBolt(b){const p=this.d.g.position;sparks.emit(p,40,0xffb070,4,.6);flashLight(p,0xffa060,20);sfx.clash();this.stun=1.2;this.kv.set(rand(-2,2),2,-3);addScore(150,'Centro!','#ffd27a');G.stats.centri=(G.stats.centri||0)+1;this.fire=Math.max(this.fire,1.6)},
   onForce(){this.stun=Math.max(this.stun,.8);this.kv.set(0,1,-4)},
   update(dt){this.t+=dt;const d=this.d,t=this.t,p=d.g.position;
-    const tx=Math.sin(t*.37)*1.7+Math.sin(t*1.3)*.4,ty=1.75+Math.sin(t*.53)*.42,tz=-3.9+Math.sin(t*.29)*.7;
+    const L=Math.min(6,1+Math.floor(t/15));if(L>this.lvl){this.lvl=L;banner('Livello '+L,L>=4?'Il drone spara raffiche doppie':'Il drone accelera',1.8,'#ffd27a');sfx.beep(1800)}
+    const sp=[1,1.3,1.65,2,2.4,2.8][L-1],rt=2*Math.sqrt(sp);this.mt+=dt*sp;const mt=this.mt;
+    const tx=Math.sin(mt*.37)*(1.6+L*.14)+Math.sin(mt*1.3)*(.4+L*.05),ty=1.75+Math.sin(mt*.53)*.42,tz=-3.9+Math.sin(mt*.29)*.7;
     if(this.stun>0){this.stun-=dt;p.addScaledVector(this.kv,dt);this.kv.multiplyScalar(1-dt*3);d.g.rotation.z+=dt*12}
-    else{p.x=lerp(p.x,tx,1-Math.exp(-dt*2));p.y=lerp(p.y,ty,1-Math.exp(-dt*2));p.z=lerp(p.z,tz,1-Math.exp(-dt*2));d.g.rotation.z*=.9;d.g.lookAt(camera.position)}
+    else{p.x=lerp(p.x,tx,1-Math.exp(-dt*rt));p.y=lerp(p.y,ty,1-Math.exp(-dt*rt));p.z=lerp(p.z,tz,1-Math.exp(-dt*rt));d.g.rotation.z*=.9;d.g.lookAt(camera.position)}
     if(t<.1)p.set(0,3.5,-8);
+    const TW=Math.max(.36,.6-.045*L),bs=Math.min(11.5,6.3+L*.8);
+    if(this.burst>0){this.burst-=dt;if(this.burst<=0&&this.stun<=0){const from=d.g.localToWorld(V(0,0,.2));fireBolt(from,V(rand(-.35,.35),rand(1.05,1.75),0),bs,this.target);sfx.beep(1700)}}
     if(this.stun<=0){this.fire-=dt;
-      if(this.fire<.55&&!this.tele){this.tele=true;sfx.beep(1500)}
-      if(this.tele){const k=1-this.fire/.55;d.eyeM.emissiveIntensity=2+k*14*(.6+.4*Math.sin(G.time*40));d.glow.material.opacity=k*.9}
+      if(this.fire<TW&&!this.tele){this.tele=true;sfx.beep(1500)}
+      if(this.tele){const k=1-Math.max(0,this.fire)/TW;d.eyeM.emissiveIntensity=2+k*14*(.6+.4*Math.sin(G.time*40));d.glow.material.opacity=k*.9}
       if(this.fire<=0){this.tele=false;d.eyeM.emissiveIntensity=1.5;d.glow.material.opacity=0;
         const from=d.g.localToWorld(V(0,0,.2)),miss=Math.random()<.12;
         const to=V(miss?rand(.7,1.2)*(Math.random()<.5?-1:1):rand(-.3,.3),rand(1.05,1.75),0);
-        fireBolt(from,to,Math.min(11,6.5+t*.05),this.target);this.fire=Math.max(.75,2.2-t*.017)+rand(0,.6)}}
-    $('#mstat').textContent=`Tempo ${Math.max(0,Math.ceil(this.dur-t))}s · parati ${G.stats.parati||0}`;
+        fireBolt(from,to,bs,this.target);this.fire=[2.3,1.9,1.55,1.25,1.02,.85][L-1]+rand(0,.45);if(L>=4&&Math.random()<.35+.12*(L-4))this.burst=.3}}
+    $('#mstat').textContent=`Livello ${L} · ${Math.max(0,Math.ceil(this.dur-t))}s · parati ${G.stats.parati||0}`;
     if(t>=this.dur)endMode(true)},
   cleanup(){if(this.d)scene.remove(this.d.g);this.d=null},
-  result(win){return{title:win?'Addestramento completato':'Il drone ha vinto',stats:[['Parati',G.stats.parati||0],['Centri sul drone',G.stats.centri||0],['Colpi subiti',G.stats.subiti||0]]}}};
+  result(win){return{title:win?'Addestramento completato':'Il drone ha vinto',stats:[['Livello',this.lvl||1],['Parati',G.stats.parati||0],['Centri sul drone',G.stats.centri||0],['Colpi subiti',G.stats.subiti||0]]}}};
 
 /* ================= MODE: WAVES ================= */
 function makeDroid(){
@@ -828,26 +833,61 @@ function makeRoller(){
   const sg=new THREE.ConeGeometry(.05,.18,6);
   for(let i=0;i<14;i++){const s=new THREE.Mesh(sg,M.metal),d=V(rand(-1,1),rand(-1,1),rand(-1,1)).normalize();s.position.copy(d).multiplyScalar(.32);s.quaternion.setFromUnitVectors(UP,d);inner.add(s)}
   return{g,inner,seam}}
+function makeWheel(){
+  const g=new THREE.Group(),body=new THREE.Group();g.add(body);const visor=emis(0xff6a1a,2.4),R=.62;
+  const spin=new THREE.Group();spin.position.y=R;body.add(spin);
+  const rimG=new THREE.TorusGeometry(R,.045,10,40);
+  for(const x of [-.2,.2]){const t=new THREE.Mesh(rimG,M.dark);t.rotation.y=Math.PI/2;t.position.x=x;spin.add(t);
+    const t2=new THREE.Mesh(new THREE.TorusGeometry(R-.07,.014,6,40),M.metal);t2.rotation.y=Math.PI/2;t2.position.x=x;spin.add(t2)}
+  const glow=new THREE.Mesh(new THREE.TorusGeometry(R-.035,.012,6,48),emis(0xff3a1a,2.2));glow.rotation.y=Math.PI/2;spin.add(glow);
+  for(let i=0;i<14;i++){const a=i/14*Math.PI*2,b=box(.46,.05,.07,M.metal);b.position.set(0,Math.cos(a)*R,Math.sin(a)*R);b.rotation.x=-a;spin.add(b)}
+  // rider sitting on the axle, inside the wheel
+  const rider=new THREE.Group();rider.position.y=R;rider.scale.setScalar(1.3);body.add(rider);
+  const axle=cyl(.03,.03,.44,M.metal,8);axle.rotation.z=Math.PI/2;rider.add(axle);
+  const hub=cyl(.09,.09,.12,M.dark,12);hub.rotation.z=Math.PI/2;rider.add(hub);
+  const seat=box(.2,.06,.2,M.dark);seat.position.y=.06;rider.add(seat);
+  const torso=new THREE.Group();torso.position.y=.1;torso.rotation.x=.35;rider.add(torso);
+  const chest=box(.26,.3,.16,M.metal);chest.position.y=.17;torso.add(chest);
+  const plate=box(.2,.18,.04,M.rust);plate.position.set(0,.2,.09);torso.add(plate);
+  const head=new THREE.Group();head.position.y=.4;torso.add(head);
+  const skull=box(.12,.12,.24,M.metal);skull.position.z=.04;head.add(skull);
+  const vis=box(.13,.03,.08,visor);vis.position.set(0,.015,.14);head.add(vis);head.rotation.x=-.35;
+  const guns=[];let muzzle;
+  for(const s of [-1,1]){const arm=cyl(.022,.02,.26,M.metal);arm.position.set(s*.15,.2,.1);arm.rotation.x=Math.PI/2-.35;torso.add(arm);
+    const hand=box(.05,.05,.05,M.dark);hand.position.set(s*.15,.17,.24);torso.add(hand);
+    // handlebar grips to the rims
+    const bar=cyl(.012,.012,.08,M.metal,6);bar.rotation.z=Math.PI/2;bar.position.set(s*.19,.17,.24);torso.add(bar)}
+  const gun=new THREE.Group();gun.position.set(.08,.08,.18);torso.add(gun);gun.rotation.x=-.35;
+  const gb=box(.05,.06,.3,M.dark);gb.position.z=.1;gun.add(gb);const gbr=cyl(.014,.014,.14,M.metal,8);gbr.rotation.x=Math.PI/2;gbr.position.z=.3;gun.add(gbr);
+  muzzle=new THREE.Object3D();muzzle.position.z=.38;gun.add(muzzle);
+  const mg=new THREE.Mesh(tipGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(1,.2,.1).multiplyScalar(3),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));mg.scale.setScalar(.06);muzzle.add(mg);
+  return{g,body,spin,rider,visor,muzzle,mg,R,glowM:glow.material}}
 const Waves={name:'Ondate',key:'waves',
   start(){this.wave=0;this.en=[];this.q=[];this.gap=0;this.next=1;this.clear=false},
   newWave(){this.wave++;if(this.wave>6){endMode(true);return}
-    banner(`Ondata ${this.wave} di 6`,this.wave===1?'Respingi i colpi verso i droidi, taglia le sfere che si avvicinano':this.wave===6?'Ultima ondata':'',2.4,'');
-    const n=1+this.wave,r=this.wave>=2?Math.floor(this.wave/2)+(this.wave>=4?1:0):0;let t=1.2;
-    for(let i=0;i<n;i++){this.q.push({type:'droid',t});t+=rand(.8,2.2)}
+    banner(`Ondata ${this.wave} di 6`,this.wave===1?'Respingi i colpi verso i droidi, taglia le sfere che si avvicinano':this.wave===2?'Arrivano i droidi su monoruota':this.wave===6?'Ultima ondata':'',2.4,'');
+    const n=1+this.wave,r=this.wave>=2?Math.floor(this.wave/2)+(this.wave>=4?1:0):0,nw=this.wave>=2?Math.min(n-1,Math.ceil(this.wave/2)):0;let t=1.2;
+    const types=[];for(let i=0;i<n;i++)types.push(i<nw?'wheel':'droid');types.sort(()=>Math.random()-.5);
+    for(const ty of types){this.q.push({type:ty,t});t+=rand(.8,2.2)}
     for(let i=0;i<r;i++)this.q.push({type:'roller',t:rand(3,t+2)});this.q.sort((a,b)=>a.t-b.t);this.wt=0},
   spawn(type){const x=rand(-6,6),z=rand(-27,-22);
     if(type==='droid'){const d=makeDroid();d.g.position.set(x,0,z);scene.add(d.g);
-      const e={type,m:d,alive:true,state:'walk',tgt:V(rand(-4.5,4.5),0,rand(-13,-7.5)),fire:rand(1.5,3),tele:false,st:0,ph:rand(0,6),kv:V(),fall:0};
+      const e={type,m:d,alive:true,state:'walk',tgt:V(rand(-3.6,3.6),0,rand(-7.5,-4.2)),fire:rand(1.5,3),tele:false,st:0,ph:rand(0,6),kv:V(),fall:0};
       e.aimPoint=()=>d.g.localToWorld(V(0,1.3,0));e.boltHit=b=>pointSeg(_g.copy(d.g.position).setY(1.25),b.prev,b.pos)<.36||pointSeg(e.aimPoint(),b.prev,b.pos)<.25;
       e.onBolt=()=>this.kill(e,'Abbattuto!');this.en.push(e)}
+    else if(type==='wheel'){const w=makeWheel();w.g.position.set(x,0,z-4);scene.add(w.g);
+      const e={type,m:w,alive:true,state:'roll',tgt:this.wheelSpot(),fire:0,tele:false,st:0,kv:V(),shots:0,v:0,tilt:0};
+      e.aimPoint=()=>w.g.localToWorld(V(0,w.R+.35,0));e.boltHit=b=>pointSeg(_g.copy(w.g.position).setY(w.R+.1),b.prev,b.pos)<.5||pointSeg(e.aimPoint(),b.prev,b.pos)<.25;
+      e.onBolt=()=>this.kill(e,'Monoruota abbattuto!');this.en.push(e);sfx.tone('sawtooth',70,140,.5,.06)}
     else{const r=makeRoller();r.g.position.set(x*.6,.36,z);scene.add(r.g);
       const e={type,m:r,alive:true,state:'roll',st:0,noReturn:true,kv:V()};e.aimPoint=()=>r.g.position;e.boltHit=b=>pointSeg(r.g.position,b.prev,b.pos)<.4;e.onBolt=()=>this.kill(e,'Distrutta!');this.en.push(e)}},
-  kill(e,txt){if(!e.alive)return;e.alive=false;const p=e.m.g.position.clone().setY(e.type==='droid'?1.1:.36);shatter(e.m.g,p,e.type==='droid'?0xffa050:0xff4030);
-    addScore(e.type==='droid'?100:120,txt,'#ffd27a');G.stats.abbattuti=(G.stats.abbattuti||0)+1},
+  wheelSpot(){return V(rand(-3.4,3.4),0,rand(-7,-4.6))},
+  kill(e,txt){if(!e.alive)return;e.alive=false;const p=e.m.g.position.clone().setY(e.type==='droid'?1.1:e.type==='wheel'?.8:.36);shatter(e.m.g,p,e.type==='droid'?0xffa050:0xff4030);
+    addScore(e.type==='droid'?100:e.type==='wheel'?140:120,txt,'#ffd27a');G.stats.abbattuti=(G.stats.abbattuti||0)+1},
   targets(){return this.en},
   onForce(o){for(const e of this.en){if(!e.alive)continue;const p=e.m.g.position,d=Math.hypot(p.x,p.z);
     if(d<(e.type==='roller'?6.5:4.5)){this.kill(e,'Spinta!');continue}
-    if(d<12){e.kv.set(p.x/d,0,p.z/d).multiplyScalar((12-d)*1.4);if(e.type==='droid'){e.state='stun';e.st=2.2;e.tele=false;e.m.mg.material.opacity=0}}}},
+    if(d<12){e.kv.set(p.x/d,0,p.z/d).multiplyScalar((12-d)*1.4);if(e.type==='droid'||e.type==='wheel'){e.state='stun';e.st=e.type==='wheel'?1.6:2.2;e.tele=false;e.m.mg.material.opacity=0}}}},
   update(dt){
     this.wt+=dt;this.gap-=dt;
     while(this.q.length&&this.q[0].t<=this.wt)this.spawn(this.q.shift().type);
@@ -863,11 +903,28 @@ const Waves={name:'Ondate',key:'waves',
           if(e.fire<.6&&!e.tele){e.tele=true;sfx.beep(1100)}
           if(e.tele){const k=1-clamp(e.fire/.6,0,1);m.mg.material.opacity=k;m.visor.emissiveIntensity=2.2+k*6}
           if(e.fire<=0&&this.gap<=0){e.tele=false;m.mg.material.opacity=0;m.visor.emissiveIntensity=2.2;this.gap=Math.max(.4,.9-.08*this.wave);
-            const from=m.muzzle.getWorldPosition(V()),miss=Math.random()<.15;fireBolt(from,V(miss?rand(.7,1.3)*(Math.random()<.5?-1:1):rand(-.3,.3),rand(1,1.75),0),6.3+this.wave*.45,e,{dmg:8});e.fire=rand(3.2,5)*f}
+            const from=m.muzzle.getWorldPosition(V()),miss=Math.random()<.15;fireBolt(from,V(miss?rand(.7,1.3)*(Math.random()<.5?-1:1):rand(-.3,.3),rand(1,1.75),0),5.8+this.wave*.4,e,{dmg:8});e.fire=rand(3.2,5)*f}
           else if(e.fire<=0)e.fire=rand(.2,.6)}
         if(e.state==='stun'){e.st-=dt;m.body.rotation.x=lerp(m.body.rotation.x,e.st>.5?-1.35:0,1-Math.exp(-dt*8));m.body.position.y=lerp(m.body.position.y,e.st>.5?.12:0,1-Math.exp(-dt*8));if(e.st<=0){e.state='aim';e.fire=rand(1,2)}}
         g.lookAt(0,0,0);
         if(p.z>-1.2&&e.alive)p.z=-1.2}
+      else if(e.type==='wheel'){const m=e.m;
+        if(e.state==='roll'){_a.subVectors(e.tgt,p).setY(0);const l=_a.length();e.v=lerp(e.v,l>1.2?4.6:Math.max(.6,l*3),1-Math.exp(-dt*3));
+          p.addScaledVector(_a.normalize(),Math.min(l,e.v*dt));e.tilt=lerp(e.tilt,-.12,1-Math.exp(-dt*4));
+          if(l<.08){e.state='aim';e.fire=rand(.5,1.2);e.shots=1+(Math.random()<.5?1:0);e.v=0;e.tilt=.22;sfx.tone('square',300,120,.12,.05)}}
+        else{e.v=0;e.tilt=lerp(e.tilt,0,1-Math.exp(-dt*5))}
+        m.spin.rotation.x+=e.v*dt/m.R;m.body.rotation.x=e.tilt;m.glowM.emissiveIntensity=2+Math.min(1,e.v/4)*4;
+        if(e.state==='aim'){e.fire-=dt;
+          if(e.fire<.55&&!e.tele){e.tele=true;sfx.beep(1250)}
+          if(e.tele){const k=1-clamp(e.fire/.55,0,1);m.mg.material.opacity=k;m.visor.emissiveIntensity=2.4+k*6}
+          if(e.fire<=0&&this.gap<=0){e.tele=false;m.mg.material.opacity=0;m.visor.emissiveIntensity=2.4;this.gap=Math.max(.4,.9-.08*this.wave);
+            const from=m.muzzle.getWorldPosition(V()),miss=Math.random()<.15;fireBolt(from,V(miss?rand(.7,1.3)*(Math.random()<.5?-1:1):rand(-.3,.3),rand(1,1.75),0),6.2+this.wave*.4,e,{dmg:8});
+            e.shots--;if(e.shots<=0){e.state='roll';e.tgt=this.wheelSpot()}else e.fire=rand(1.4,2.4)*f}
+          else if(e.fire<=0)e.fire=rand(.2,.6)}
+        if(e.state==='stun'){e.st-=dt;e.tilt=e.st>.4?.5:0;m.spin.rotation.x-=dt*6;if(e.st<=0){e.state='roll';e.tgt=this.wheelSpot()}}
+        {const rl=e.state==='roll'&&Math.hypot(e.tgt.x-p.x,e.tgt.z-p.z)>.3,yw=rl?Math.atan2(e.tgt.x-p.x,e.tgt.z-p.z):Math.atan2(-p.x,-p.z)+Math.PI/2;e.yaw=e.yaw==null?yw:lerpAng(e.yaw,yw,1-Math.exp(-dt*(rl?8:4)));g.rotation.set(0,e.yaw,0);
+          m.rider.rotation.y=lerpAng(m.rider.rotation.y,rl?0:-Math.PI/2,1-Math.exp(-dt*5));m.rider.position.y=m.R-(rl?0:.08)}
+        if(p.z>-1.6&&e.alive)p.z=-1.6}
       else{const m=e.m;
         if(e.state==='roll'){_a.set(p.x*.3,0,-1.45).sub(p).setY(0);const l=_a.length();const sp=3.2;p.addScaledVector(_a.normalize(),Math.min(l,sp*dt));m.inner.rotation.x+=sp*dt/.3;g.lookAt(0,.36,0);
           if(l<.1){e.state='arm';e.st=1.1;sfx.beep(900)}}
@@ -876,7 +933,7 @@ const Waves={name:'Ondate',key:'waves',
           if(e.st<=0){hurt(12);this.kill(e,'');G.score=Math.max(0,G.score-120)}}}
       // saber cuts anything close
       if(e.alive&&saber.ign>.6&&saber.tipSpeed>1.2&&p.z>-3.2){
-        const ok=e.type==='droid'?segSeg(saber.base,saber.tip,_g.set(p.x,.7,p.z),_b.set(p.x,1.75,p.z).clone(),C1,C2)<.34:pointSeg(p,saber.base,saber.tip)<.42;
+        const ok=e.type==='droid'?segSeg(saber.base,saber.tip,_g.set(p.x,.7,p.z),_b.set(p.x,1.75,p.z).clone(),C1,C2)<.34:e.type==='wheel'?segSeg(saber.base,saber.tip,_g.set(p.x,.2,p.z),_b.set(p.x,1.4,p.z).clone(),C1,C2)<.5:pointSeg(p,saber.base,saber.tip)<.42;
         if(ok){sfx.cut();this.kill(e,'Tagliato!')}}}
     this.en=this.en.filter(e=>e.alive);
     if(!this.q.length&&!this.en.length&&G.state==='play'){this.next-=dt;if(this.next<=0){this.next=2;this.newWave()}}
