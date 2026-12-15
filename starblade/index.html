@@ -70,6 +70,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #camstat{position:absolute;left:0;right:0;bottom:0;font-size:12px;padding:3px 8px;background:rgba(0,0,0,.6);color:var(--ink)}
 .btnbar{position:fixed;right:12px;top:72px;display:none;gap:8px}
 .btnbar.on{display:flex}
+#pause{position:fixed;inset:0;display:none;place-items:center;background:rgba(3,8,22,.62);backdrop-filter:blur(3px);z-index:30}#pause.on{display:grid}
+#pause .pbox{text-align:center;padding:26px 30px;border-radius:16px;background:rgba(10,24,54,.9);border:1px solid rgba(127,212,255,.45);max-width:min(440px,88vw)}
+#pause h2{margin:0 0 6px;font-size:30px}#pause .prow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}#pause .psub{font-size:13px;opacity:.75;min-height:1.2em;margin:12px 0 0}
 button{font:600 16px 'Oxanium',system-ui,sans-serif;color:var(--ink);background:rgba(20,40,80,.55);border:1px solid rgba(120,180,255,.55);border-radius:10px;padding:10px 18px;min-height:46px;cursor:pointer;transition:background .15s,transform .1s}
 button:hover{background:rgba(40,90,170,.7)}
 button:active{transform:scale(.97)}
@@ -164,7 +167,9 @@ input[type=range]{accent-color:var(--acc);width:120px}
 <div id="pop"></div>
 <div id="hint"></div>
 <div id="cam"><canvas id="camc" width="240" height="180"></canvas><div id="camstat">Mano: —</div></div>
-<div class="btnbar" id="btnbar"><button id="menuBtn" type="button">Menu</button></div>
+<div class="btnbar" id="btnbar"><button id="pauseBtn" type="button" aria-label="Pausa">Pausa</button><button id="menuBtn" type="button">Menu</button></div>
+<div id="pause" role="dialog" aria-label="Gioco in pausa"><div class="pbox"><h2>In pausa</h2><p id="ptxt">Il gioco è fermo. Riprendi quando sei pronto.</p>
+<div class="prow"><button class="big main" id="resumeBtn" type="button">Riprendi</button><button class="big" id="pmenuBtn" type="button">Menu</button></div><p class="psub" id="pcam"></p></div></div>
 <button id="forceBtn" type="button">Forza</button>
 <button id="gripBtn" type="button">Presa</button>
 <button id="dualBtn" type="button">Doppia lama</button>
@@ -219,6 +224,9 @@ const smooth=t=>t*t*(3-2*t);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const UP=V(0,1,0), ZAX=V(0,0,1);
 const _a=V(),_b=V(),_c=V(),_d=V(),_e=V(),_f=V(),_g=V(),C1=V(),C2=V();
+// checkpoint per modalità: livello / ondata / fase raggiunti (si azzerano completando la sfida)
+const CP={get(k){return(store.get('cp',{})||{})[k]||1},set(k,v){const c=store.get('cp',{})||{};if(v>(c[k]||1)||v===1){c[k]=v;store.set('cp',c)}},label(k,n){return k==='training'?'livello '+n:k==='waves'?'ondata '+n:n>=3?'fase finale':'fase '+n},
+  dal(k,n){return(k==='training'?'dal ':k==='waves'?'dall\'':'dalla ')+this.label(k,n)},sei(k,n){return 'Sei '+(k==='training'?'al ':k==='waves'?'all\'':'alla ')+this.label(k,n)}};
 const store={get(k,d){try{const v=localStorage.getItem('lamaStellare.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('lamaStellare.'+k,JSON.stringify(v))}catch(e){}}};
 
 /* closest distance between segments p1q1 and p2q2 (o1,o2 get the closest points) */
@@ -674,7 +682,7 @@ function bossBar(n,max){const b=$('#boss');if(n==null){b.classList.remove('on');
 
 /* ================= FORCE ================= */
 const FORCE_COST=55;
-function forcePush(origin){
+function forcePush(origin){if(G.paused||G.resumeT>0)return;
   if(G.state!=='play')return;
   if(G.force<FORCE_COST){pop('Forza insufficiente','#9db0d6');return}
   G.force-=FORCE_COST;sfx.force();G.shake=Math.max(G.shake,.45);
@@ -703,7 +711,7 @@ const Grip={held:null,aim:null,src:'hand',anchor:V(0,1.3,-2.45),noPushUntil:0,
     const sh=this.held||this.aim,m=gripRing.material;
     if(sh&&sh.alive){gripRing.position.copy(sh.pos());gripRing.quaternion.copy(camera.quaternion);m.opacity=lerp(m.opacity,this.held?.85:.4,.3);gripRing.scale.setScalar((sh.r||1)*((this.held?1:1.2)+Math.sin(G.time*10)*.05))}
     else m.opacity=lerp(m.opacity,0,.3);gripRing.visible=m.opacity>.02}};
-function keyGrip(down){if(G.input!=='mouse'&&G.input!=='hand')return;
+function keyGrip(down){if(G.paused)return;if(G.input!=='mouse'&&G.input!=='hand')return;
   if(down){Grip.src='key';const v=_b.copy(saber.tip).project(camera);if(!Grip.start(v.x,v.y,null)&&G.state==='play'&&!Grip.list().length)pop('Nessun bersaglio','#9db0d6')}else if(Grip.src==='key')Grip.release(true)}
 /* ================= DUAL BLADE ================= */
 const saber2=new Saber(G.color,false);scene.add(saber2.group);
@@ -728,8 +736,8 @@ canvas.addEventListener('pointerdown',e=>{ptr.x=e.clientX/innerWidth*2-1;ptr.y=-
   if(e.button===2){e.preventDefault();forcePush(saber.pos.clone().add(V(0,.2,-.2)));return}
   clickPanels(ptr.x,ptr.y)});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
-addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)forcePush(saber.pos.clone().add(V(0,.2,-.2)))}if(e.code==='Escape'&&G.state==='play')goMenu();
-  if(e.code==='KeyG'&&!e.repeat)keyGrip(true);if(e.code==='KeyE'&&!e.repeat)Dual.activate()});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)forcePush(saber.pos.clone().add(V(0,.2,-.2)))}if((e.code==='Escape'||e.code==='KeyP')&&G.state==='play'&&!e.repeat)setPause(!G.paused);
+  if(e.code==='KeyG'&&!e.repeat)keyGrip(true);if(e.code==='KeyE'&&!e.repeat&&!G.paused)Dual.activate()});
 addEventListener('keyup',e=>{if(e.code==='KeyG')keyGrip(false)});
 $('#gripBtn').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();keyGrip(true)});
 for(const ev of ['pointerup','pointercancel','pointerleave'])$('#gripBtn').addEventListener(ev,e=>{e.preventDefault();keyGrip(false)});
@@ -811,7 +819,7 @@ function processHands(res){
 const F={st:'none',cnt:0,last:-9},_fp=V();
 function updFree(h,now){
   const fs=freeState(h);if(fs===F.st)F.cnt++;else{F.st=fs;F.cnt=1}
-  if(!h){Grip.aim=null;return}
+  if(!h||G.paused){Grip.aim=null;if(h)F.last=now;return}
   F.last=now;const nx=h.cx*2-1,ny=-(h.cy*2-1);
   if(Dual.on){Grip.aim=null;if(fs==='fist'){mapPos(h,Dual.tp);mapDir(h,Dual.td);Dual.seen=now}return}
   if(Dual.ready&&fs==='fist'&&F.cnt>=4&&H.stable==='fist'){Dual.activate();mapPos(h,Dual.tp);mapDir(h,Dual.td);Dual.seen=now;return}
@@ -837,9 +845,38 @@ function drawPreview(res){
     for(const [a,b] of HC){camg.moveTo((1-lm[a].x)*w,lm[a].y*h);camg.lineTo((1-lm[b].x)*w,lm[b].y*h)}camg.stroke();
     camg.fillStyle='#fff';for(const p of lm){camg.fillRect((1-p.x)*w-1.5,p.y*h-1.5,3,3)}});
   $('#camstat').textContent='Mano: '+H.status}
+/* ---- Pausa ---- */
+function setPause(on){on=!!on&&G.state==='play';if(on===!!G.paused)return;G.paused=on;$('#pause').classList.toggle('on',on);
+  if(on){G.pArm=false;G.pFist=0;$('#ptxt').textContent=G.input==='hand'?'Il gioco è fermo. Per riprendere chiudi il pugno per un secondo, oppure tocca Riprendi.':'Il gioco è fermo. Riprendi quando sei pronto (Esc o P).'}
+  else if(G.state==='play'){G.resumeT=1.1;banner('Pronti…','',1)}}
+function pauseTick(dt){if(G.input!=='hand')return;const seen=performance.now()/1000-H.last<.4,fist=seen&&H.stable==='fist';
+  if(!fist)G.pArm=true;G.pFist=fist&&G.pArm?G.pFist+dt:0;$('#pcam').textContent=camRestarting?'Riavvio la webcam…':seen?(fist&&G.pArm?'Riprendo…':'Mano vista'):'Mano non vista';
+  if(G.pFist>1)setPause(false)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(G.state==='play')setPause(true)}else{camOK=performance.now();if(video.srcObject&&video.paused)video.play().catch(()=>{})}});
+/* ---- Webcam: si accorge se il video si blocca e lo riavvia ---- */
+let camOK=0,camRestarting=false,camErr=0,landMake=null,landRebuilding=false,camFrames=0,camSeen=0;
+// conta i fotogrammi veri consegnati dalla fotocamera (più affidabile di currentTime, che avanza anche se il flusso è congelato)
+const RVFC='requestVideoFrameCallback' in HTMLVideoElement.prototype;
+if(RVFC){const onF=()=>{camFrames++;camOK=performance.now();video.requestVideoFrameCallback(onF)};video.requestVideoFrameCallback(onF)}
+let camTick=0,camMiss=0,camLastF=0,lmTs=0;
+function camWatch(){if(G.input!=='hand'||!video.srcObject||document.hidden||camRestarting)return;const t=performance.now();
+  // se il gioco stesso si è bloccato (caricamenti, cambio scheda) non è colpa della webcam: concedi tempo
+  if(t-camTick>400){camOK=Math.max(camOK,t-300);camMiss=0}camTick=t;
+  if(camFrames!==camLastF||!RVFC&&video.currentTime!==lastVT){camLastF=camFrames;camMiss=0}else camMiss++;
+  const stale=t-camOK;
+  if(stale>700&&video.paused)video.play().catch(()=>{});
+  const tr=video.srcObject.getVideoTracks()[0];if((stale>2500&&camMiss>40)||!tr||tr.readyState==='ended')restartCam()}
+function camAge(){return performance.now()-camOK}
+async function restartCam(){if(camRestarting)return;camRestarting=true;if(G.state==='play')hint('Riavvio la webcam…');
+  try{const old=video.srcObject;if(old)old.getTracks().forEach(t=>t.stop());
+    const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    st.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>restartCam()));video.srcObject=st;await video.play();lastVT=-1;G.camRestarts=(G.camRestarts||0)+1;if(G.state==='play')hint('')}
+  catch(e){console.warn('Webcam non riavviata',e);if(G.state==='play')hint('Webcam non disponibile: controlla i permessi o tocca Pausa → Menu')}
+  camOK=performance.now();camRestarting=false}
+async function rebuildLandmarker(){if(!landMake||landRebuilding)return;landRebuilding=true;try{const l=await landMake();if(l){try{landmarker&&landmarker.close&&landmarker.close()}catch(e){}landmarker=l;lmTs=0}}catch(e){console.warn(e)}camErr=0;landRebuilding=false}
 function detect(){
-  if(!landmarker||video.readyState<2||video.currentTime===lastVT)return;lastVT=video.currentTime;
-  let res=null;try{res=landmarker.detectForVideo(video,performance.now())}catch(e){return}
+  if(!landmarker||video.readyState<2)return;if(RVFC){if(camFrames===camSeen)return;camSeen=camFrames}else{if(video.currentTime===lastVT)return;lastVT=video.currentTime;camOK=performance.now()}
+  let res=null;const ts=lmTs=Math.max(lmTs+1,performance.now());try{res=landmarker.detectForVideo(video,ts);camErr=0}catch(e){if(++camErr>30)rebuildLandmarker();return}
   processHands(res);drawPreview(res)}
 async function startHand(){
   sfx.init();$('#err').textContent='';
@@ -847,7 +884,7 @@ async function startHand(){
   try{
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw Object.assign(new Error('nomedia'),{name:'NoMedia'});
     const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
-    video.srcObject=stream;await video.play();
+    stream.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>restartCam()));video.srcObject=stream;await video.play();camOK=performance.now();
     lt.textContent='Carico il riconoscimento della mano…';lb.style.width='15%';
     const vision=await import(MP+'/vision_bundle.mjs');
     const files=await vision.FilesetResolver.forVisionTasks(MP+'/wasm');lb.style.width='30%';
@@ -857,9 +894,10 @@ async function startHand(){
     const buf=new Uint8Array(got);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}
     lt.textContent='Preparo il tracciamento…';lb.style.width='95%';
     const opts=d=>({baseOptions:{modelAssetBuffer:buf,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.6,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
-    try{landmarker=await vision.HandLandmarker.createFromOptions(files,opts('GPU'))}catch(e){landmarker=await vision.HandLandmarker.createFromOptions(files,opts('CPU'))}
+    landMake=async()=>{try{return await vision.HandLandmarker.createFromOptions(files,opts('GPU'))}catch(e){return await vision.HandLandmarker.createFromOptions(files,opts('CPU'))}};
+    landmarker=await landMake();
     lb.style.width='100%';L.classList.remove('on');$('#start').classList.remove('on');$('#cam').classList.add('on');
-    G.input='hand';
+    G.input='hand';camOK=performance.now();
     if(!CAL){Calib.start(msg=>{goMenu();banner(msg,'Chiudi il pugno per accendere la lama',3)})}
     else{goMenu();banner('Mostra la mano','Chiudi il pugno per accendere la lama',3.5)}
   }catch(e){
@@ -924,7 +962,7 @@ function makeDrone(){
   const thr=new THREE.Mesh(tipGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(.3,.6,1).multiplyScalar(2),transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));thr.scale.set(.05,.025,.05);thr.position.y=-.25;g.add(thr);
   return{g,eyeM,glow}}
 const Training={name:'Addestramento',key:'training',
-  start(){this.d=makeDrone();scene.add(this.d.g);this.t=0;this.fire=5.5;this.lvl=1;this.mt=0;this.burst=0;this.tele=false;this.dur=90;this.stun=0;this.kv=V();
+  start(from=1){this.d=makeDrone();scene.add(this.d.g);this.t=(from-1)*15;this.d.g.position.set(0,3.5,-8);this.fire=5.5;this.lvl=from;this.mt=0;this.burst=0;this.tele=false;this.dur=90;this.stun=0;this.kv=V();
     const d=this.d;this.target={alive:true,noReturn:false,aimPoint:()=>d.g.position,boltHit:b=>pointSeg(d.g.position,b.prev,b.pos)<.3,onBolt:b=>this.onBolt(b)};
     const tips=G.input==='hand'?[[.2,'Chiudi il pugno','La lama si accende'],[3,'Para i colpi rossi','Metti la lama sulla loro traiettoria'],[6.5,'Mano aperta','Spinta di Forza: respinge i colpi']]
       :[[.2,'Muovi il mouse','La lama segue il puntatore. In alto diventa orizzontale'],[3,'Para i colpi rossi','Metti la lama sulla loro traiettoria'],[6.5,'Tasto destro o Spazio','Spinta di Forza: respinge i colpi']];
@@ -937,7 +975,7 @@ const Training={name:'Addestramento',key:'training',
     hold(a,dt){const p=T.d.g.position;p.lerp(a,1-Math.exp(-dt*5));T.d.g.rotation.z=Math.sin(G.time*9)*.3},
     release(thr){T.held=false;T.stun=thr?1.4:.8;T.kv.set(thr?rand(-2,2):0,thr?3:0,thr?-8:-1);T.fire=Math.max(T.fire,1.2);if(thr){addScore(80,'Scagliato!','#d6c2ff');Dual.add(8)}}})]},
   update(dt){this.t+=dt;const d=this.d,t=this.t,p=d.g.position;
-    const L=Math.min(6,1+Math.floor(t/15));if(L>this.lvl){this.lvl=L;banner('Livello '+L,L>=4?'Il drone spara raffiche doppie':'Il drone accelera',1.8,'#ffd27a');sfx.beep(1800)}
+    const L=Math.min(6,1+Math.floor(t/15));if(L>this.lvl){this.lvl=L;CP.set('training',L);banner('Livello '+L,L>=4?'Il drone spara raffiche doppie':'Il drone accelera',1.8,'#ffd27a');sfx.beep(1800)}
     const sp=[1,1.3,1.65,2,2.4,2.8][L-1],rt=2*Math.sqrt(sp);this.mt+=dt*sp;const mt=this.mt;
     const tx=Math.sin(mt*.37)*(1.6+L*.14)+Math.sin(mt*1.3)*(.4+L*.05),ty=1.75+Math.sin(mt*.53)*.42,tz=-3.9+Math.sin(mt*.29)*.7;
     if(this.held){}
@@ -1054,8 +1092,8 @@ function makeWheel(){
   const mg=new THREE.Mesh(tipGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(1,.35,.1).multiplyScalar(3),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));mg.scale.setScalar(.08);muzzle.add(mg);
   return{g,body,spin,rider,visor,muzzle,mg,R,glowM:hubGlow}}
 const Waves={name:'Ondate',key:'waves',
-  start(){this.wave=0;this.en=[];this.q=[];this.gap=0;this.next=1;this.clear=false},
-  newWave(){this.wave++;if(this.wave>6){endMode(true);return}
+  start(from=1){this.wave=from-1;this.en=[];this.q=[];this.gap=0;this.next=1;this.clear=false},
+  newWave(){this.wave++;if(this.wave>6){endMode(true);return}CP.set('waves',this.wave);
     banner(`Ondata ${this.wave} di 6`,this.wave===1?'Respingi i colpi verso i droidi, taglia le sfere che si avvicinano':this.wave===2?'Arrivano i droidi su monoruota':this.wave===6?'Ultima ondata':'',2.4,'');
     const n=1+this.wave,r=this.wave>=2?Math.floor(this.wave/2)+(this.wave>=4?1:0):0,nw=this.wave>=2?Math.min(n-1,Math.ceil(this.wave/2)):0;let t=1.2;
     const types=[];for(let i=0;i<n;i++)types.push(i<nw?'wheel':'droid');types.sort(()=>Math.random()-.5);
@@ -1297,7 +1335,7 @@ function makeKnight(){
   return k}
 
 const Duel={name:'Duello',key:'duel',
-  start(){const k=makeKnight();this.k=k;scene.add(k.g);this.root=V(0,0,-11);k.g.position.copy(this.root);
+  start(from=1){const k=makeKnight();this.k=k;scene.add(k.g);this.root=V(0,0,-11);k.g.position.copy(this.root);
     {const c=mkCanvas(64,64),x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.75)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
      const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1),new THREE.MeshBasicMaterial({map:tex(c),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.renderOrder=1;scene.add(sh);this.shadow=sh;
      const gl=new THREE.Mesh(new THREE.RingGeometry(.15,.5,32),new THREE.MeshBasicMaterial({color:0xff3020,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));gl.rotation.x=-Math.PI/2;scene.add(gl);this.lev=gl}
@@ -1305,7 +1343,9 @@ const Duel={name:'Duello',key:'duel',
     this.hand=V(...GUARD.slice(0,3));this.dir=V(...GUARD.slice(3)).normalize();this.lh=V(-.3,1.0,.1);
     this.max=8;this.hp=8;this.state='intro';this.st=0;this.u=0;this.atk=null;this.p2=false;this.p3=false;this.rhits=0;this.combo=0;
     this.plan=[];this.chainN=0;this.chainBlocked=0;this.bonusHits=0;this.gh=0;this.ghT=0;this.openT=0;this.sp='slow';this.feintK=null;
-    this.alive=true;this.noReturn=false;bossBar(this.hp,this.max);
+    this.alive=true;this.noReturn=false;
+    if(from>=2){this.p2=true;this.hp=5;if(from>=3){this.p3=true;this.hp=2}this.k.wear(1-this.hp/this.max)}
+    bossBar(this.hp,this.max);
     banner('Il Cavaliere Cremisi','Para i suoi attacchi, poi colpisci quando è scoperto',3.2,'#ffb0a6');
     G.timers.push({t:3.4,fn:()=>banner('Attacco dall\'alto',G.input==='hand'?'Ruota il polso: lama orizzontale sopra la testa':'Porta il mouse in alto: la lama diventa orizzontale',2.6)});
     G.timers.push({t:6.6,fn:()=>banner('Parata decisa','Vai incontro al colpo con la lama: lo sbilanci e puoi colpirlo due volte',3,'#9fe6ff')});
@@ -1352,7 +1392,7 @@ const Duel={name:'Duello',key:'duel',
       case'stagger':{toward(OPEN,14);if(this.st<=0){this.state='open';this.openT=0;this.st=openD+(this.openBonus||0);this.openBonus=0;pop(this.bonusHits?'Sbilanciato! Colpisci':'Ora! Colpisci','#bfe0ff')}break}
       case'open':{toward(OPEN,10);R.z=lerp(R.z,KN_Z+.14,1-Math.exp(-dt*4));this.k.visor.emissiveIntensity=.6;if(this.st<=0){this.bonusHits=0;this.state='recover';this.st=.45}break}
       case'hit':{toward(OPEN,10);if(this.st<=0){
-          if(!this.p2&&this.hp<=5){this.p2=true;this.bonusHits=0;this.toRanged(5)}else if(!this.p3&&this.hp<=2){this.p3=true;this.bonusHits=0;this.toRanged(7)}
+          if(!this.p2&&this.hp<=5){this.p2=true;CP.set('duel',2);this.bonusHits=0;this.toRanged(5)}else if(!this.p3&&this.hp<=2){this.p3=true;CP.set('duel',3);this.bonusHits=0;this.toRanged(7)}
           else if(this.bonusHits>0){this.bonusHits--;this.state='open';this.openT=1;this.st=.8;pop('Ancora!','#9fe6ff')}
           else{this.state='recover';this.st=.5}}break}
       case'recover':{toward(GUARD,7);R.z=lerp(R.z,KN_Z,1-Math.exp(-dt*3));this.k.visor.emissiveIntensity=3;
@@ -1464,34 +1504,44 @@ function menuLayout(){const asp=innerWidth/innerHeight,hv=Math.tan(camera.fov*Ma
 let menuRT=0,menuKey='';addEventListener('resize',()=>{clearTimeout(menuRT);menuRT=setTimeout(()=>{if(G.state==='menu'&&panels.length&&!panelLock&&JSON.stringify(menuLayout())!==menuKey)goMenu()},250)});
 // Nel menu si rende a risoluzione piena (scritte nitide su telefono); in gioco torna il limite per le prestazioni
 function setMenuRes(on){const pr=Math.min(devicePixelRatio||1,on?2.5:(isTouch?1.25:1.75));if(renderer.getPixelRatio()!==pr){renderer.setPixelRatio(pr);composer.setPixelRatio(pr);resize()}}
-function goMenu(){setMenuRes(true);cleanupAll();clearPanels();G.state='menu';G.dead=0;$('#over').classList.remove('on');$('#hud').classList.remove('on');$('#btnbar').classList.remove('on');$('#forceBtn').style.display='none';$('#gripBtn').style.display='none';
+function goMenu(){setMenuRes(true);setPause(false);G.resumeT=0;cleanupAll();clearPanels();G.state='menu';G.dead=0;$('#over').classList.remove('on');$('#hud').classList.remove('on');$('#btnbar').classList.remove('on');$('#forceBtn').style.display='none';$('#gripBtn').style.display='none';
   setAtmos('training');
-  const b=G.best,bs=k=>b[k]?`Record ${b[k]}`:'';
+  const b=G.best,bs=k=>(b[k]?`Record ${b[k]}`:'')+(CP.get(k)>1?(b[k]?' · ':'')+CP.sei(k,CP.get(k)):'');
   const L=menuLayout();menuKey=JSON.stringify(L);
-  addPanel('Addestramento','Para i colpi del drone. '+bs('training'),'#45a8ff',...L.tr,()=>startMode('training'),['drone'],L.s);
-  addPanel('Ondate','Respingi i droidi, taglia le sfere. '+bs('waves'),'#ffa040',...L.wv,()=>startMode('waves'),['droide','ruota'],L.s);
-  addPanel('Duello','Sfida il Cavaliere Cremisi. '+bs('duel'),'#ff4a3a',...L.du,()=>startMode('duel'),['cavaliere'],L.s);
+  addPanel('Addestramento','Para i colpi del drone. '+bs('training'),'#45a8ff',...L.tr,()=>chooseStart('training'),['drone'],L.s);
+  addPanel('Ondate','Respingi i droidi, taglia le sfere. '+bs('waves'),'#ffa040',...L.wv,()=>chooseStart('waves'),['droide','ruota'],L.s);
+  addPanel('Duello','Sfida il Cavaliere Cremisi. '+bs('duel'),'#ff4a3a',...L.du,()=>chooseStart('duel'),['cavaliere'],L.s);
   const ek=Object.keys(ENVS),nx=ek[(ek.indexOf(envKey)+1)%ek.length];
   addPanel('Arena',ENVS[envKey].name+'. Colpisci per cambiare','#c9a0ff',...L.ar,()=>{setEnv(nx);goMenu()},null,L.s);
   hint(G.input==='hand'?'Accendi la lama (pugno) e colpisci un pannello per scegliere':'Clicca un pannello, oppure taglialo con la lama')}
-function startMode(k){setMenuRes(false);track('partita-'+k,'Partita: '+(MODES[k]?MODES[k].name:k));cleanupAll();clearPanels();$('#over').classList.remove('on');
+// Scelta tra riprendere dal checkpoint o ricominciare (solo se c'è un progresso salvato)
+const cap=t=>t[0].toUpperCase()+t.slice(1);
+function chooseStart(k){const n=CP.get(k);if(n<=1)return startMode(k);
+  clearPanels();const s=menuLayout().s,col={training:'#45a8ff',waves:'#ffa040',duel:'#ff4a3a'}[k],dx=.34*s;
+  const v=innerWidth<innerHeight,P=v?[[0,1.6+.42*s],[0,1.6],[0,1.6-.38*s]]:[[-dx,1.6],[dx,1.6],[0,1.6-.42*s]];
+  addPanel('Riprendi',cap(CP.dal(k,n))+' (dove eri arrivato)',col,...P[0],()=>startMode(k,n),null,s);
+  addPanel('Da capo',MODES[k].name+' dall\'inizio',"#9db0d6",...P[1],()=>startMode(k,1),null,s);
+  addPanel('Indietro','Torna al menu','#c9a0ff',...P[2],()=>goMenu(),null,s*.8);
+  hint(G.input==='hand'?'Colpisci un pannello con la lama':'Clicca un pannello, oppure taglialo con la lama')}
+function startMode(k,from=1){setMenuRes(false);setPause(false);track('partita-'+k,'Partita: '+(MODES[k]?MODES[k].name:k)+(from>1?' (ripresa)':''));cleanupAll();clearPanels();$('#over').classList.remove('on');
   G.hp=100;G.force=100;G.score=0;G.combo=0;G.stats={};G.dead=0;G.state='play';G.lastMode=k;G.mode=MODES[k];
   $('#mname').textContent=G.mode.name;$('#hud').classList.add('on');$('#btnbar').classList.add('on');if(isTouch&&G.input==='mouse'){$('#forceBtn').style.display='block';$('#gripBtn').style.display='block'}
   $('#cbar').hidden=!Dual.unlocked;
-  hint('');setAtmos(k);G.mode.start();if(k==='waves')Waves.newWave()}
+  hint('');setAtmos(k);G.mode.start(from);if(k==='waves')Waves.newWave();if(from>1)G.timers.push({t:.2,fn:()=>pop('Ripresa '+CP.dal(k,from),'#9fe6ff')})}
 // Eventi anonimi per GoatCounter; se lo script è bloccato (es. adblock) non succede nulla
 function track(path,title){try{if(window.goatcounter&&window.goatcounter.count)window.goatcounter.count({path,title:title||path,event:true})}catch(e){}}
-function endMode(win){if(G.state!=='play')return;G.state=win?'result':'dying';G.dead=0;const m=G.mode,k=m.key;track(`fine-${k}-${win?'vinta':'persa'}`,`${m.name}: ${win?'vinta':'persa'}`);
+function endMode(win){if(G.state!=='play')return;G.state=win?'result':'dying';G.dead=0;const m=G.mode,k=m.key;track(`fine-${k}-${win?'vinta':'persa'}`,`${m.name}: ${win?'vinta':'persa'}`);if(win)CP.set(k,1);
   const best=G.best[k]||0,isBest=G.score>best;if(isBest){G.best[k]=G.score;store.set('best',G.best)}
   showInd(null);$('#forceBtn').style.display='none';$('#gripBtn').style.display='none';$('#dualBtn').style.display='none';Grip.reset();
   const show=()=>{G.state='result';const r=m.result(win);$('#otitle').textContent=r.title;$('#otitle').style.color=win?'#bfe0ff':'#ffb0a6';
     const st=$('#ostats');st.innerHTML='';for(const [a,v] of [['Punteggio',G.score],...r.stats]){const d=document.createElement('div'),b=document.createElement('b'),s=document.createElement('span');b.textContent=v;s.textContent=a;d.append(b,s);st.append(d)}
     $('#obest').textContent=isBest?'Nuovo record!':`Record: ${best}`;$('#over').classList.add('on');
-    addPanel('Riprova','Stessa sfida','#45a8ff',-.34,1.12,()=>startMode(k));addPanel('Menu','Scegli un\'altra sfida','#9db0d6',.34,1.12,()=>goMenu())};
+    addPanel('Riprova',CP.get(k)>1?cap(CP.dal(k,CP.get(k))):'Stessa sfida','#45a8ff',-.34,1.12,()=>startMode(k,CP.get(k)));addPanel('Menu','Scegli un\'altra sfida','#9db0d6',.34,1.12,()=>goMenu())};
   if(win)G.timers.push({t:1.2,fn:show});else{banner('Sei caduto','',2.2,'#ff8a7a');G.timers.push({t:2.2,fn:show})}}
 $('#bRetry').onclick=()=>{sfx.ui();if(G.lastMode)startMode(G.lastMode)};
 $('#bMenu').onclick=()=>{sfx.ui();goMenu()};
 $('#menuBtn').onclick=()=>{sfx.ui();goMenu()};
+$('#pauseBtn').onclick=()=>{sfx.ui();setPause(true)};$('#resumeBtn').onclick=()=>{sfx.ui();setPause(false)};$('#pmenuBtn').onclick=()=>{sfx.ui();setPause(false);goMenu()};
 $('#bHand').onclick=()=>{track('controllo-mano','Gioca con la mano');startHand()};
 $('#bMouse').onclick=()=>{track('controllo-mouse','Gioca con mouse o touch');sfx.init();G.input='mouse';$('#start').classList.remove('on');$('#err').textContent='';goMenu()};
 // options
@@ -1506,12 +1556,14 @@ const tgtP=V(0,1.1,-.75),tgtD=V(0,.9,-.4).normalize(),curP=V(0,1.1,-.75),curD=V(
 let last=performance.now();
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;G.time+=dt;
-  detect();
+  // pausa: il mondo di gioco si ferma (gd=0), lama e webcam continuano a rispondere
+  let gd=dt;if(G.paused){gd=0;pauseTick(dt)}else if(G.resumeT>0){G.resumeT-=dt;gd=0}
+  detect();camWatch();
   // input → saber target
   if(G.input==='hand'){tgtP.copy(H.tp);tgtD.copy(H.td);saber.on=(G.state==='menu'||G.state==='play'||G.state==='result')&&H.stable==='fist'&&performance.now()/1000-H.last<.4}
   else{mouseTarget(dt,tgtP,tgtD);saber.on=G.state==='menu'||G.state==='play'||G.state==='result'}
   if(G.state==='dying')saber.on=false;
-  if(G.input==='hand'&&G.state==='play'){const lost=performance.now()/1000-H.last>.6;if(lost!==G.lostShown){G.lostShown=lost;hint(lost?'Mano non vista: rientra nell\'inquadratura della webcam':'')}}
+  if(G.input==='hand'&&G.state==='play'&&!G.paused){const lost=performance.now()/1000-H.last>.6;if(lost!==G.lostShown){G.lostShown=lost;hint(lost?'Mano non vista: rientra nell\'inquadratura della webcam':'')}}
   const k=1-Math.exp(-dt*(G.input==='hand'?20:26));curP.lerp(tgtP,k);curD.lerp(tgtD,k).normalize();
   saber.pose(curP,curD);const was=saber.ign;saber.update(dt);
   if(saber.on&&was===0)sfx.ignite();if(!saber.on&&was>.99)sfx.retract();
@@ -1519,13 +1571,13 @@ function frame(now){
   const jump=saber.tip.distanceTo(saber.pTip)>.45;const ts=jump?0:clamp((saber.tipSpeed-.8)/4,0,1)*saber.ign;trail.push(_a.copy(saber.base).lerp(saber.tip,.35),saber.tip,ts);
   if(saber.tipSpeed>5.5&&saber.ign>.9&&G.time-(G.lastSw||0)>.35){G.lastSw=G.time;sfx.swing()}
   // game
-  G.swingCd-=dt;
-  G.hitStop=Math.max(0,(G.hitStop||0)-dt);G.slowT=Math.max(0,(G.slowT||0)-dt);const gdt=G.hitStop>0?0:dt*(G.slowT>0?.35:1);
-  for(let i=G.timers.length-1;i>=0;i--){const t=G.timers[i];t.t-=dt;if(t.t<=0){G.timers.splice(i,1);t.fn()}}
-  if(G.state==='play'){G.force=Math.min(100,G.force+dt*14);if(G.mode)G.mode.update(gdt)}
+  G.swingCd-=gd;
+  G.hitStop=Math.max(0,(G.hitStop||0)-gd);G.slowT=Math.max(0,(G.slowT||0)-gd);const gdt=G.hitStop>0?0:gd*(G.slowT>0?.35:1);
+  for(let i=G.timers.length-1;i>=0;i--){const t=G.timers[i];t.t-=gd;if(t.t<=0){G.timers.splice(i,1);t.fn()}}
+  if(G.state==='play'){G.force=Math.min(100,G.force+gd*14);if(G.mode&&gd>0)G.mode.update(gdt)}
   else if((G.state==='dying'||G.state==='result')&&G.mode&&G.mode.key==='duel'&&Duel.k){Duel.update(gdt)}
-  Grip.update(dt);Dual.update(dt);
-  updBolts(gdt);sparks.update(gdt);updDebris(dt);updWaves(dt);updPanels(dt);updAtmos(dt);
+  if(gd>0){Grip.update(gd);Dual.update(gd)}
+  if(gd>0)updBolts(gdt);sparks.update(gdt);updDebris(gd);updWaves(gd);updPanels(dt);updAtmos(dt);
   for(const l of flashes)l.intensity*=Math.exp(-dt*9);
   // world anim
   updEnv(dt);
@@ -1539,7 +1591,7 @@ function frame(now){
   composer.render();
   requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.__LS={THREE,makeDrone,makeDroid,makeWheel,makeRoller,makeKnight,scene,camera,Grip,Dual,Calib,F,TH:()=>TH,setEnv,G,H,saber,processHands,ptr,startMode,goMenu,Duel,Waves,Training,bolts};
+window.__LS={camAge,lmRef:()=>landmarker,CP,setPause,restartCam,video,chooseStart,THREE,makeDrone,makeDroid,makeWheel,makeRoller,makeKnight,scene,camera,Grip,Dual,Calib,F,TH:()=>TH,setEnv,G,H,saber,processHands,ptr,startMode,goMenu,Duel,Waves,Training,bolts};
 }
 </script>
 </body>
