@@ -273,7 +273,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(600,48,24),new THREE.ShaderMat
   float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
   float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n3(p);p*=2.03;a*=.5;}return s;}
-  vec3 sun(vec3 d,vec3 sd,vec3 c,float s){float k=dot(d,normalize(sd));return c*(smoothstep(cos(s),cos(s*.8),k)*3.+pow(max(k,0.),90.)*.9+pow(max(k,0.),9.)*.22);}
+  vec3 sun(vec3 d,vec3 sd,vec3 c,float s){float k=dot(d,normalize(sd));return c*(smoothstep(cos(s),cos(s*.75),k)*1.15+pow(max(k,0.),160.)*.28+pow(max(k,0.),14.)*.07);}
   void main(){vec3 d=normalize(vD);float h=d.y;
     vec3 col=mix(uHor,uTop,smoothstep(-.02,.5,h));
     col=mix(col,uLow,smoothstep(0.,-.12,h));
@@ -460,7 +460,7 @@ const ENVS={
   space:{name:'Santuario Orbitale',sub:'Piattaforma sopra le nuvole',build:buildSpace,
     sky:{top:[.004,.005,.02],hor:[.05,.025,.08],low:[.05,.025,.08],tint:[.34,.1,.22],star:1,neb:1,ash:0},fogD:.011,fogMul:1,hemi:[0x7d8cff,0x241228,1.1],sun:[0xffc7a6,1.3,[-40,50,-60]],ring:[.25,.6,1]},
   desert:{name:'Dune di Kessara',sub:'Il tramonto dei due soli',build:buildDesert,
-    sky:{top:[.03,.03,.11],hor:[.95,.36,.1],low:[.75,.32,.12],tint:[.9,.28,.06],star:.4,neb:0,ash:0,s1:[[-.42,.055,-1],[1.9,.95,.38],.04],s2:[[-.14,.12,-1],[1.4,1.2,.75],.025]},fogD:.0055,fogMul:.62,hemi:[0xffb27a,0x7a4020,1.35],sun:[0xffa060,2.6,[-50,9,-120]]},
+    sky:{top:[.03,.03,.11],hor:[.82,.32,.1],low:[.75,.32,.12],tint:[.9,.28,.06],star:.4,neb:0,ash:0,s1:[[-.42,.055,-1],[1.15,.5,.1],.042],s2:[[-.14,.12,-1],[1.05,.72,.2],.026]},fogD:.0055,fogMul:.62,hemi:[0xffb27a,0x7a4020,1.35],sun:[0xffa060,2.6,[-50,9,-120]]},
   volcano:{name:'Caldera di Vorhal',sub:'Fiumi di lava nel buio',build:buildVolcano,
     sky:{top:[.004,.002,.002],hor:[.08,.018,.008],low:[.1,.025,.01],tint:[.45,.07,.02],star:.3,neb:0,ash:1},fogD:.016,fogMul:1,hemi:[0x6a3030,0x2a0805,.55],sun:[0xff6030,.5,[20,40,-80]]}};
 const MODE_TINT={training:null,waves:{tint:[.45,.2,.06],ring:[1,.55,.2]},duel:{tint:[.55,.04,.05],ring:[1,.18,.12]}};
@@ -952,9 +952,10 @@ function makeKnight(){
   // feet state (world space so they stay planted)
   const feet=[{w:null,from:V(),to:V(),t:1},{w:null,from:V(),to:V(),t:1}],STANCE=[V(-.17,0,.1),V(.18,0,-.12)];
   const tmp={sh:V(),el:V(),wr:V(),hp:V(),kn:V(),an:V()};
-  const k={g,visor,orb,head,lh:V(-.3,1.0,.12),yaw:0,lean:0,crouch:0,
+  const k={g,visor,orb,head,lh:V(-.3,1.0,.12),yaw:0,lean:0,crouch:0,hov:0,
     update(dt,o){ // o: {hand,dir,lhT,state,root,moving}
       const st=o.state,R=o.root;
+      const hT=st!=='dead'&&((o.moving||0)>.06||st==='advance'||st==='retreat')?1:0;this.hov=lerp(this.hov,hT,1-Math.exp(-dt*(hT?5:3)));const hv=this.hov;
       // body posture from the sword hand
       const yawT=clamp(o.hand.x*.9,-.7,.7)*(st==='dead'?0:1),leanT=st==='strike'?.18:st==='windup'?-.06:st==='open'||st==='stagger'?-.12:st==='hit'?-.28:.04;
       const crT=st==='strike'?.1:st==='windup'?.06:st==='open'?.04:st==='ranged'?.02:.035;
@@ -965,7 +966,7 @@ function makeKnight(){
       // head tracks the player
       head.rotation.set(-this.lean*.7+.05,-this.yaw*.8,0);
       // cape sway
-      const sw=(o.moving||0)*.25+(st==='strike'?.15:0);
+      const sw=(o.moving||0)*.25+hv*.25+(st==='strike'?.15:0);
       for(let i=0;i<cp.count;i++){const x=cape0[i*3],y=cape0[i*3+1],v=-y/1.3;cp.setZ(i,-v*v*(.22+sw)-.04*Math.abs(x)*v+Math.sin(G.time*2.3+v*4+x*5)*.025*v);cp.setX(i,x*(1+v*.35))}
       cp.needsUpdate=true;capeG.computeVertexNormals();
       tabard.rotation.x=-this.lean*.8+Math.sin(G.time*2)*.03;
@@ -988,19 +989,24 @@ function makeKnight(){
       const anyStep=feet.some(f=>f.t<1);
       feet.forEach((f,i)=>{const ideal=_e.copy(STANCE[i]);ideal.x+=this.yaw*.05*(i?-1:1);ideal.add(R);ideal.y=R.y;
         if(!f.w){f.w=ideal.clone();f.to.copy(ideal)}
+        if(hv>.05){f.w.copy(ideal);f.t=1}
         if(f.t>=1&&!anyStep&&f.w.distanceTo(ideal)>.2&&st!=='dead'){f.from.copy(f.w);f.to.copy(ideal);f.t=0}
         if(f.t<1){f.t=Math.min(1,f.t+dt/.2);f.w.lerpVectors(f.from,f.to,smooth(f.t));f.w.y=R.y+Math.sin(f.t*Math.PI)*.1}
         const s=i?'r':'l';toLocal(hips,tmp.hp);tmp.hp.x+=(i?.1:-.1);tmp.hp.y-=.06;
-        if(st==='dead')tmp.an.copy(STANCE[i]);else tmp.an.copy(f.w).sub(R);tmp.an.y+=.09;ik2(tmp.hp,tmp.an,.45,.44,V(i?.15:-.15,.1,1),tmp.kn,tmp.an);
+        if(st==='dead')tmp.an.copy(STANCE[i]);else tmp.an.copy(f.w).sub(R);tmp.an.y+=.09;
+        if(hv>.001)tmp.an.lerp(_b.set(STANCE[i].x*.7,.2+(i?.06:0),(i?-.12:.02)),hv);ik2(tmp.hp,tmp.an,.45,.44,V(i?.15:-.15,.1,1),tmp.kn,tmp.an);
         placeSeg(L[s+'Thigh'],tmp.hp,tmp.kn);placeSeg(L[s+'Shin'],tmp.kn,tmp.an);L[s+'Knee'].position.copy(tmp.kn).add(_a.set(0,0,.03));
         _c.copy(tmp.kn).lerp(tmp.an,.2);placeSeg(L[s+'Greave'],_c,_d.copy(tmp.kn).lerp(tmp.an,.9));
-        L[s+'Boot'].position.copy(tmp.an);L[s+'Boot'].rotation.set(0,this.yaw*.4+(i?.25:-.15),0)});
+        L[s+'Boot'].position.copy(tmp.an);L[s+'Boot'].rotation.set(hv*.75,this.yaw*.4+(i?.25:-.15),0)});
       tassets.forEach((t,i)=>t.rotation.x=.12+(i<2?Math.max(0,this.lean)*.6:0))
     }};
   return k}
 
 const Duel={name:'Duello',key:'duel',
   start(){const k=makeKnight();this.k=k;scene.add(k.g);this.root=V(0,0,-11);k.g.position.copy(this.root);
+    {const c=mkCanvas(64,64),x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(0,0,0,.75)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+     const sh=new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1),new THREE.MeshBasicMaterial({map:tex(c),transparent:true,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.renderOrder=1;scene.add(sh);this.shadow=sh;
+     const gl=new THREE.Mesh(new THREE.RingGeometry(.15,.5,32),new THREE.MeshBasicMaterial({color:0xff3020,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));gl.rotation.x=-Math.PI/2;scene.add(gl);this.lev=gl}
     this.sab=new Saber('#ff2418',true,1.15);scene.add(this.sab.group);this.sab.on=false;
     this.hand=V(...GUARD.slice(0,3));this.dir=V(...GUARD.slice(3)).normalize();this.lh=V(-.3,1.0,.1);
     this.max=8;this.hp=8;this.state='intro';this.st=0;this.u=0;this.atk=null;this.p2=false;this.p3=false;this.rhits=0;this.combo=0;
@@ -1050,7 +1056,7 @@ const Duel={name:'Duello',key:'duel',
           this.shots--;this.st=ph>=3?.85:1.05;if(this.shots<=0){this.state='advance';this.k.orb.material.opacity=0}}break}
       case'advance':{toward(GUARD,6);R.z=Math.min(KN_Z,R.z+dt*4);if(R.z>=KN_Z){this.state='idle';this.st=.6}break}
       case'dead':{this.k.g.rotation.x=lerp(this.k.g.rotation.x,-1.45,1-Math.exp(-dt*3));R.y=lerp(R.y,.1,1-Math.exp(-dt*3));toward(OPEN,4);break}}
-    this.k.g.position.copy(R);if(this.state!=='dead')this.k.g.rotation.x=lerp(this.k.g.rotation.x,0,1-Math.exp(-dt*8));
+    this.k.g.position.copy(R);this.k.g.position.y+=this.k.hov*(.32+Math.sin(G.time*2.6)*.04);{const hv=this.k.hov;this.shadow.position.set(R.x,R.y+.02,R.z+.05);this.shadow.scale.setScalar(1-hv*.25);this.shadow.material.opacity=this.state==='dead'?0:1-hv*.35;this.lev.position.set(R.x,R.y+.04,R.z);this.lev.material.opacity=hv*(.25+Math.sin(G.time*7)*.08);this.lev.scale.setScalar(1+Math.sin(G.time*3)*.1)}if(this.state!=='dead')this.k.g.rotation.x=lerp(this.k.g.rotation.x,0,1-Math.exp(-dt*8));
     const mv=Math.min(1,Math.abs(R.z-(this.pz??R.z))/Math.max(dt,1e-3)/3);this.pz=R.z;
     this.k.update(dt,{hand:this.hand,dir:this.dir,lhT:this.state==='ranged'?V(-.22,1.5,.45):null,state:this.state,root:R,moving:mv});
     const wp=this.k.g.localToWorld(this.k.rWrist.clone()),wd=this.dir.clone();if(this.state==='dead')wd.applyAxisAngle(V(1,0,0),this.k.g.rotation.x);
@@ -1070,7 +1076,7 @@ const Duel={name:'Duello',key:'duel',
   onBlock(p){sparks.emit(p,60,0xffffff,4.5,.55);sparks.emit(p,30,0xff5030,3,.5);sparks.emit(p,30,saber.color,3,.5);flashLight(p,0xffffff,40);sfx.clash();G.shake=Math.max(G.shake,.35);
     showInd(null);this.state='stagger';this.st=.3;this.root.z-=.15;G.combo++;addScore(60,'Parata!','#bfe0ff');G.stats.parate=(G.stats.parate||0)+1},
   toRanged(n){this.state='retreat';this.shots=n;this.rhits=0;banner(this.p3?'Furia del Cavaliere':'Il Cavaliere si allontana','Respingi le sfere rosse contro di lui',2.4,'#ffb0a6')},
-  cleanup(){if(this.k){scene.remove(this.k.g);scene.remove(this.sab.group);sfx.setHum(sfx.hum2,0,0)}this.k=null;bossBar(null);showInd(null)},
+  cleanup(){if(this.k){scene.remove(this.k.g);scene.remove(this.shadow);scene.remove(this.lev);scene.remove(this.sab.group);sfx.setHum(sfx.hum2,0,0)}this.k=null;bossBar(null);showInd(null)},
   result(win){return{title:win?'Hai sconfitto il Cavaliere':'Il Cavaliere ha vinto',stats:[['Parate',G.stats.parate||0],['Colpi a segno',G.stats.colpi||0],['Colpi subiti',G.stats.subiti||0]]}}};
 const MODES={training:Training,waves:Waves,duel:Duel};
 
@@ -1080,12 +1086,13 @@ function panelTex(title,sub,col){const c=mkCanvas(560,330),g=c.getContext('2d');
   g.fillStyle='rgba(8,22,50,.6)';g.strokeStyle=col;g.lineWidth=5;g.shadowColor=col;g.shadowBlur=22;
   g.beginPath();g.roundRect?g.roundRect(10,10,540,310,22):g.rect(10,10,540,310);g.fill();g.stroke();g.shadowBlur=0;
   g.fillStyle=col;for(const [x,y] of [[30,30],[530,30],[30,300],[530,300]]){g.beginPath();g.arc(x,y,5,0,7);g.fill()}
-  g.textAlign='center';g.fillStyle='#eef6ff';g.font="800 58px Oxanium, sans-serif";g.shadowColor=col;g.shadowBlur=16;g.fillText(title,280,140);g.shadowBlur=0;
-  g.fillStyle='#b8c8ea';g.font="400 27px Oxanium, sans-serif";const words=sub.split(' ');let line='',y=196;
+  g.textAlign='center';g.lineJoin='round';g.font="800 58px Oxanium, sans-serif";g.shadowColor=col;g.shadowBlur=18;g.strokeStyle='#06142e';g.lineWidth=12;g.strokeText(title,280,140);g.shadowBlur=0;
+  g.strokeStyle='#7fd4ff';g.lineWidth=4.5;g.strokeText(title,280,140);g.fillStyle='#e2ecf8';g.fillText(title,280,140);
+  g.fillStyle='#c6d6f0';g.font="500 27px Oxanium, sans-serif";g.strokeStyle='#06142e';g.lineWidth=5;const ft=g.fillText.bind(g);g.fillText=(t,x,y)=>{g.strokeText(t,x,y);ft(t,x,y)};const words=sub.split(' ');let line='',y=196;
   for(const w of words){const t=line?line+' '+w:w;if(g.measureText(t).width>470&&line){g.fillText(line,280,y);line=w;y+=36}else line=t}g.fillText(line,280,y);
   return tex(c)}
 function addPanel(title,sub,col,x,y,action){
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(.56,.33),new THREE.MeshBasicMaterial({map:panelTex(title,sub,col),transparent:true,depthWrite:false,side:THREE.DoubleSide,color:new THREE.Color(1.25,1.25,1.25)}));
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.56,.33),new THREE.MeshBasicMaterial({map:panelTex(title,sub,col),transparent:true,depthWrite:false,side:THREE.DoubleSide,color:new THREE.Color(.92,.92,.92)}));
   m.position.set(x,y,-1.6);m.lookAt(0,1.6,0);scene.add(m);panels.push({m,action,born:G.time,bx:x,by:y,cut:0})}
 function clearPanels(){for(const p of panels){scene.remove(p.m);p.m.material.map.dispose();p.m.material.dispose()}panels.length=0;panelLock=false}
 const ndcP=V(),ndcPrev=V();let tipNdcSpeed=0;
