@@ -1481,10 +1481,12 @@ function panelTex(title,sub,col,por){const top=por?PH:0,c=mkCanvas(1120,(330+top
   g.beginPath();g.roundRect?g.roundRect(10,10,540,310+top,22):g.rect(10,10,540,310+top);g.fill();g.stroke();g.shadowBlur=0;
   if(por)drawPortrait(g,por,col);g.translate(0,top);
   g.fillStyle=col;for(const [x,y] of (por?[[30,300],[530,300]]:[[30,30],[530,30],[30,300],[530,300]])){g.beginPath();g.arc(x,y,5,0,7);g.fill()}
-  g.textAlign='center';g.lineJoin='round';g.font="800 60px Oxanium, sans-serif";g.shadowColor=col;g.shadowBlur=8;g.strokeStyle='#06142e';g.lineWidth=11;g.strokeText(title,280,140);g.shadowBlur=0;
-  g.strokeStyle='#7fd4ff';g.lineWidth=4.5;g.strokeText(title,280,140);g.fillStyle='#e2ecf8';g.fillText(title,280,140);
-  g.fillStyle='#e4edfb';g.font="600 31px Oxanium, sans-serif";g.strokeStyle='#06142e';g.lineWidth=6;const ft=g.fillText.bind(g);g.fillText=(t,x,y)=>{g.strokeText(t,x,y);ft(t,x,y)};const words=sub.split(' ');let line='',y=196;
-  for(const w of words){const t=line?line+' '+w:w;if(g.measureText(t).width>470&&line){g.fillText(line,280,y);line=w;y+=36}else line=t}g.fillText(line,280,y);
+  g.textAlign='center';g.lineJoin='round';{let fs=78;do g.font=`800 ${fs}px Oxanium, sans-serif`;while(g.measureText(title).width>500&&(fs-=2)>40)}g.shadowColor=col;g.shadowBlur=8;g.strokeStyle='#06142e';g.lineWidth=11;g.strokeText(title,280,132);g.shadowBlur=0;
+  g.strokeStyle='#7fd4ff';g.lineWidth=4.5;g.strokeText(title,280,132);g.fillStyle='#e2ecf8';g.fillText(title,280,132);
+  // Sottotitolo il più grande possibile: al massimo 3 righe dentro il pannello
+  g.fillStyle='#f0f5fc';g.strokeStyle='#06142e';g.lineWidth=7;const ft=g.fillText.bind(g);g.fillText=(t,x,y)=>{g.strokeText(t,x,y);ft(t,x,y)};const paras=sub.split('\n').map(t=>t.trim()).filter(Boolean);
+  let fs=48,lines;for(;;fs-=2){g.font=`600 ${fs}px Oxanium, sans-serif`;lines=[];for(const pa of paras){let line='';for(const w of pa.split(/\s+/)){const t=line?line+' '+w:w;if(g.measureText(t).width>510&&line){lines.push(line);line=w}else line=t}lines.push(line)}if(lines.length*fs*1.12<=136||fs<=28)break}
+  const lh=fs*1.12;let y=176+(136-lines.length*lh)/2+fs*.86;for(const l of lines){g.fillText(l,280,y);y+=lh}
   {const t=tex(c);t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t}}
 function addPanel(title,sub,col,x,y,action,por,sc=1){const hh=por?.33*(330+PH)/330:.33;
   const m=new THREE.Mesh(new THREE.PlaneGeometry(.56,hh),new THREE.MeshBasicMaterial({map:panelTex(title,sub,col,por),transparent:true,depthWrite:false,side:THREE.DoubleSide,color:new THREE.Color(.92,.92,.92)}));
@@ -1515,28 +1517,28 @@ function menuLayout(){const asp=innerWidth/innerHeight,hv=Math.tan(camera.fov*Ma
     return{s,tr:[-dx,1.6+.3*s+.02],wv:[dx,1.6+.3*s+.02],du:[-dx,1.6-.3*s-.02],ar:[dx,1.6-.14*s-.02]}}
   if(innerHeight<560){const s=Math.round(Math.min(1.25,hw*.96/.92)*20)/20,x=.62*s,y=1.72;
     return{s,tr:[-x,y],wv:[0,y],du:[x,y],ar:[0,y-.445*s-.04]}}
-  return{s:1,tr:[-.62,1.62],wv:[0,1.62],du:[.62,1.62],ar:[0,1.13]}}
+  {const s=Math.round(Math.min(1.2,hw*.96/.92)*20)/20,x=.62*s,y=1.68;return{s,tr:[-x,y],wv:[0,y],du:[x,y],ar:[0,y-.445*s-.04]}}}
 let menuRT=0,menuKey='';addEventListener('resize',()=>{clearTimeout(menuRT);menuRT=setTimeout(()=>{if(G.state==='menu'&&panels.length&&!panelLock&&JSON.stringify(menuLayout())!==menuKey)goMenu()},250)});
 // Nel menu si rende a risoluzione piena (scritte nitide su telefono); in gioco torna il limite per le prestazioni
 function setMenuRes(on){const pr=Math.min(devicePixelRatio||1,on?2.5:(isTouch?1.25:1.75));if(renderer.getPixelRatio()!==pr){renderer.setPixelRatio(pr);composer.setPixelRatio(pr);resize()}}
 function goMenu(){setMenuRes(true);setPause(false);G.resumeT=0;cleanupAll();clearPanels();G.state='menu';G.dead=0;$('#over').classList.remove('on');$('#hud').classList.remove('on');$('#btnbar').classList.remove('on');$('#forceBtn').style.display='none';$('#gripBtn').style.display='none';
   setAtmos('training');
-  const b=G.best,bs=k=>(b[k]?`Record ${b[k]}`:'')+(CP.get(k)>1?(b[k]?' · ':'')+CP.sei(k,CP.get(k)):'');
+  const b=G.best,bs=k=>{const n=CP.get(k),t=b[k]?`Record ${b[k]}`+(n>1?' · '+cap(CP.label(k,n)):''):(n>1?CP.sei(k,n):'');return t?'\n'+t:''};
   const L=menuLayout();menuKey=JSON.stringify(L);
-  addPanel('Addestramento','Para i colpi del drone. '+bs('training'),'#45a8ff',...L.tr,()=>chooseStart('training'),['drone'],L.s);
-  addPanel('Ondate','Respingi i droidi, taglia le sfere. '+bs('waves'),'#ffa040',...L.wv,()=>chooseStart('waves'),['droide','ruota'],L.s);
-  addPanel('Duello','Sfida il Cavaliere Cremisi. '+bs('duel'),'#ff4a3a',...L.du,()=>chooseStart('duel'),['cavaliere'],L.s);
+  addPanel('Addestramento','Para i colpi del drone.'+bs('training'),'#45a8ff',...L.tr,()=>chooseStart('training'),['drone'],L.s);
+  addPanel('Ondate','Respingi droidi e sfere.'+bs('waves'),'#ffa040',...L.wv,()=>chooseStart('waves'),['droide','ruota'],L.s);
+  addPanel('Duello','Sfida il Cavaliere Cremisi.'+bs('duel'),'#ff4a3a',...L.du,()=>chooseStart('duel'),['cavaliere'],L.s);
   const ek=Object.keys(ENVS),nx=ek[(ek.indexOf(envKey)+1)%ek.length];
-  addPanel('Arena',ENVS[envKey].name+'. Colpisci per cambiare','#c9a0ff',...L.ar,()=>{setEnv(nx);goMenu()},null,L.s);
+  addPanel('Arena',ENVS[envKey].name+'\nColpisci per cambiare','#c9a0ff',...L.ar,()=>{setEnv(nx);goMenu()},null,L.s);
   hint(G.input==='hand'?'Accendi la lama (pugno) e colpisci un pannello per scegliere':'Clicca un pannello, oppure taglialo con la lama')}
 // Scelta tra riprendere dal checkpoint o ricominciare (solo se c'è un progresso salvato)
 const cap=t=>t[0].toUpperCase()+t.slice(1);
 function chooseStart(k){const n=CP.get(k);if(n<=1)return startMode(k);
-  clearPanels();const s=menuLayout().s,col={training:'#45a8ff',waves:'#ffa040',duel:'#ff4a3a'}[k],dx=.34*s;
-  const v=innerWidth<innerHeight,P=v?[[0,1.6+.42*s],[0,1.6],[0,1.6-.38*s]]:[[-dx,1.6],[dx,1.6],[0,1.6-.42*s]];
-  addPanel('Riprendi',cap(CP.dal(k,n))+' (dove eri arrivato)',col,...P[0],()=>startMode(k,n),null,s);
+  clearPanels();const s=menuLayout().s*(innerWidth<innerHeight?1:1.25),col={training:'#45a8ff',waves:'#ffa040',duel:'#ff4a3a'}[k],dx=.34*s;
+  const v=innerWidth<innerHeight,P=v?[[0,1.6+.42*s],[0,1.6],[0,1.6-.38*s]]:[[-dx,1.72],[dx,1.72],[0,1.12]];
+  addPanel('Riprendi',cap(CP.dal(k,n))+'\ndove eri arrivato',col,...P[0],()=>startMode(k,n),null,s);
   addPanel('Da capo',MODES[k].name+' dall\'inizio',"#9db0d6",...P[1],()=>startMode(k,1),null,s);
-  addPanel('Indietro','Torna al menu','#c9a0ff',...P[2],()=>goMenu(),null,s*.8);
+  addPanel('Indietro','Torna al menu','#c9a0ff',...P[2],()=>goMenu(),null,s*(v?.8:.7));
   hint(G.input==='hand'?'Colpisci un pannello con la lama':'Clicca un pannello, oppure taglialo con la lama')}
 function startMode(k,from=1){setMenuRes(false);setPause(false);track('partita-'+k,'Partita: '+(MODES[k]?MODES[k].name:k)+(from>1?' (ripresa)':''));cleanupAll();clearPanels();$('#over').classList.remove('on');
   G.hp=100;G.force=100;G.score=0;G.combo=0;G.stats={};G.dead=0;G.state='play';G.lastMode=k;G.mode=MODES[k];
