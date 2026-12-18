@@ -1,4 +1,4 @@
-// Hub dei giochi a gesti di Frank Maso.
+// Gesture Motion: hub dei giochi a gesti di Frank Maso.
 // I giochi restano nei loro repository e sui loro percorsi GitHub Pages: l'hub li apre in un riquadro
 // a schermo intero (stessa origine = un solo permesso della webcam) con un pulsante per tornare qui.
 
@@ -96,7 +96,7 @@ let corrente = null, timerBack = 0;
 function apri(g, daClic) {
   if (corrente === g) return;
   corrente = g;
-  document.title = g.nome + ' · Giochi a gesti';
+  document.title = g.nome + ' · Gesture Motion';
   if (daClic) schermoIntero();
   if (history.state?.gioco !== g.id) history.pushState({ gioco: g.id }, '', '#' + g.id);
   player.style.setProperty('--c', g.colore);
@@ -116,7 +116,7 @@ function chiudi() {
   player.hidden = true;
   hub.inert = false;
   document.body.classList.remove('giocando');
-  document.title = 'Frank Maso · Giochi a gesti';
+  document.title = 'Frank Maso · Gesture Motion';
   if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   try { screen.orientation?.unlock?.(); } catch { /* niente */ }
 }

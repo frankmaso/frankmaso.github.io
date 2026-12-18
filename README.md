@@ -1,6 +1,6 @@
-# frankmaso.github.io: hub dei giochi a gesti
+# frankmaso.github.io: Gesture Motion
 
-La pagina principale (`index.html`) è l'hub che raccoglie i tre giochi comandati con le mani:
+L'hub **Gesture Motion** è in `gesture-motion/` (https://frankmaso.github.io/gesture-motion/; la pagina principale vi rimanda) e raccoglie i tre giochi comandati con le mani:
 
 | Gioco | Repository | Percorso |
 |---|---|---|
@@ -11,9 +11,9 @@ La pagina principale (`index.html`) è l'hub che raccoglie i tre giochi comandat
 I giochi restano nei loro repository e si pubblicano da soli: l'hub non li copia. Li apre in un riquadro
 a schermo intero sulla stessa origine, quindi il permesso della webcam vale per tutti e tre.
 Il pulsante "Hub" in alto a sinistra (o "indietro" del browser) torna alle schede e spegne il gioco.
-Collegamenti diretti: `/#starblade`, `/#aura`, `/#leprechaun`.
+Collegamenti diretti: `/gesture-motion/#starblade`, `#aura`, `#leprechaun`.
 
-Per aggiungere un gioco: una voce in `GIOCHI` dentro `hub.js` e un'immagine in `img/`.
+Per aggiungere un gioco: una voce in `GIOCHI` dentro `gesture-motion/hub.js` e un'immagine in `gesture-motion/img/`.
 Prova in locale: `python3 -m http.server` (in locale i giochi si caricano da frankmaso.github.io).
 
 Font Oxanium (SIL OFL 1.1, vedi `fonts/LICENSE`). La vecchia pagina di prova è in `esempio.html`.
