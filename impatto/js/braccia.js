@@ -1,8 +1,8 @@
 // Mani in prima persona (solo le mani, niente braccia): palmo, dita a tre falangi con unghie e pollice.
 // Ogni dito ha le sue articolazioni, che si muovono verso la posa voluta: pugno, mano aperta, mano di taglio.
 import * as THREE from 'three';
-import {RoundedBoxGeometry} from './RoundedBoxGeometry.js';
-import {clamp,lerp,V} from './util.js';
+import {RoundedBoxGeometry} from './RoundedBoxGeometry.js?v=202612201317';
+import {clamp,lerp,V} from './util.js?v=202612201317';
 
 const ease=t=>1-Math.pow(1-clamp(t,0,1),3);
 // profilo di un colpo: 0 → 1 (estensione) → 0, con una breve tenuta

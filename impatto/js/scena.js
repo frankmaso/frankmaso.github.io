@@ -1,6 +1,6 @@
 // L'ambiente: cielo al tramonto, cortile lastricato, sfondo, e i "costruttori" degli oggetti distruttibili
 import * as THREE from 'three';
-import {clamp,rand,pick,V,mkCanvas,fbm2,noise2} from './util.js';
+import {clamp,rand,pick,V,mkCanvas,fbm2,noise2} from './util.js?v=202612201317';
 
 const Q=(ry=0,rx=0,rz=0)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ'));
 const hsl=(h,s,l)=>new THREE.Color().setHSL(h,s,l);

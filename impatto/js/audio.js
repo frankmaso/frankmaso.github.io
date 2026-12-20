@@ -1,5 +1,5 @@
 // Suoni sintetizzati (nessun file audio): spostamento d'aria, impatti su legno, pietra, mattoni, ceramica, foglie
-import {clamp,rand} from './util.js';
+import {clamp,rand} from './util.js?v=202612201317';
 export class Sfx{
   init(){
     if(this.ctx){if(this.ctx.state==='suspended')this.ctx.resume();return}

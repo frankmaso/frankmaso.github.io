@@ -1,8 +1,8 @@
 // Riconoscimento della mano (motore di Aura/Starblade: MediaPipe, calibrazione, controllo della webcam)
 // più un riconoscitore di COLPI basato sul movimento: pugno, palmo, fendente, montante, gancio, martello.
-import {clamp,lerp,$} from './util.js';
-import {sfx} from './audio.js';
-import {store} from './stato.js';
+import {clamp,lerp,$} from './util.js?v=202612201317';
+import {sfx} from './audio.js?v=202612201317';
+import {store} from './stato.js?v=202612201317';
 
 // librerie MediaPipe: nella cartella del gioco, oppure quelle già pubblicate con Aura sullo stesso sito
 const VENDORS=[window.IMPATTO_VENDOR,new URL('vendor/mediapipe',location.href).href,new URL('../aura/vendor/mediapipe',location.href).href,'https://frankmaso.github.io/aura/vendor/mediapipe','https://frankmaso.github.io/starblade/vendor/mediapipe'].filter(Boolean);
