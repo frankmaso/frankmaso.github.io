@@ -127,7 +127,7 @@ addEventListener('keyup',e=>{M.keys[e.code]=false});
 function mouseIntent(){const m=G.input==='mouse'&&!isTouch?[{x:M.x,y:M.y,open:M.down&&M.down.btn===2}]:[];
   return{events:M.ev.splice(0),guard:!!M.keys.Space,arms:[null,null],marks:m}}
 function handIntent(){const I=Mano.I,seen=I.seen&&performance.now()/1000-I.last<.5;const a=[null,null],marks=[];
-  if(seen)for(const h of I.hands){const p=Mano.toScreen(h.cx,h.cy),o={x:p.x,y:p.y,open:h.st==='open'};a[h.slot??0]=o;marks.push(o)}
+  if(seen)for(const h of I.hands){const p=Mano.toScreen(h.cx,h.cy),o={x:p.x,y:p.y,open:h.st==='open',shape:h.st==='fist'||h.st==='mid'?'fist':h.nz<.4?'taglio':'open'};a[h.slot??0]=o;marks.push(o)}
   const ev=I.events.splice(0).concat(M.ev.splice(0));return{events:ev,guard:seen&&I.guard||!!M.keys.Space,arms:a,marks}}
 
 /* ---------------- avversari ---------------- */
@@ -271,7 +271,7 @@ function step(dt){G.time+=dt;
   const tdt=play?gdt:0;for(let i=G.timers.length-1;i>=0;i--){const t=G.timers[i];t.t-=tdt;if(t.t<=0){G.timers.splice(i,1);t.fn()}}
   if(play){for(const e of foes)e.update(gdt,foes);foes=foes.filter(e=>e.alive);G.mode.update(dt)}
   if(F)F.update(gdt);fx.update(gdt);if(S){S.sky.u.uTime.value+=dt;S.follow(V(CAM.x,0,CAM.z-6))}
-  arms.update(dt,{hands:G.state==='play'&&!G.paused?inp.arms:[null,null],guard:play&&P.guard,fury:P.fury>0?1:0});arms.show(G.state==='play');
+  arms.update(dt,window.__manoProva||{hands:G.state==='play'&&!G.paused?inp.arms:[null,null],guard:play&&P.guard,fury:P.fury>0?1:0});arms.show(G.state==='play');
   // camera: passo in avanti tra le sezioni, piccolo ondeggiamento e tremore
   CAM.lerp(camT,1-Math.exp(-dt*6));G.shake=Math.max(0,G.shake-dt*2.2);const sh=G.shake*G.shake*.06,walk=G.mode&&G.mode.walk>0?Math.sin(G.time*9)*.03:0;
   camera.position.set(CAM.x+rand(-1,1)*sh,CAM.y+rand(-1,1)*sh+walk,CAM.z);
