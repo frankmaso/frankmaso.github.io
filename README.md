@@ -1,17 +1,18 @@
 # frankmaso.github.io: Gesture Motion
 
-L'hub **Gesture Motion** è in `gesture-motion/` (https://frankmaso.github.io/gesture-motion/; la pagina principale vi rimanda) e raccoglie i tre giochi comandati con le mani:
+L'hub **Gesture Motion** è in `gesture-motion/` (https://frankmaso.github.io/gesture-motion/; la pagina principale vi rimanda) e raccoglie i quattro giochi comandati con le mani:
 
 | Gioco | Repository | Percorso |
 |---|---|---|
 | Starblade | [frankmaso/starblade](https://github.com/frankmaso/starblade) | `/starblade/` |
 | Aura | [frankmaso/aura](https://github.com/frankmaso/aura) | `/aura/` |
 | Leprechaun Saga | [frankmaso/leprichaun_magic_3d_gesture](https://github.com/frankmaso/leprichaun_magic_3d_gesture) | `/leprichaun_magic_3d_gesture/` |
+| Impatto | questo repository, cartella `impatto/` (usa three.js e MediaPipe di Aura in `/aura/vendor/`) | `/impatto/` |
 
-I giochi restano nei loro repository e si pubblicano da soli: l'hub non li copia. Li apre in un riquadro
-a schermo intero sulla stessa origine, quindi il permesso della webcam vale per tutti e tre.
+Starblade, Aura e Leprechaun Saga restano nei loro repository e si pubblicano da soli: l'hub non li copia. Li apre in un riquadro
+a schermo intero sulla stessa origine, quindi il permesso della webcam vale per tutti.
 Il pulsante "Hub" in alto a sinistra (o "indietro" del browser) torna alle schede e spegne il gioco.
-Collegamenti diretti: `/gesture-motion/#starblade`, `#aura`, `#leprechaun`.
+Collegamenti diretti: `/gesture-motion/#starblade`, `#aura`, `#leprechaun`, `#impatto`.
 
 Per aggiungere un gioco: una voce in `GIOCHI` dentro `gesture-motion/hub.js` e un'immagine in `gesture-motion/img/`.
 Prova in locale: `python3 -m http.server` (in locale i giochi si caricano da frankmaso.github.io).

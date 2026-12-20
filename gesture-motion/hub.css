@@ -58,7 +58,8 @@ h1 {
 /* ---- schede ---- */
 .games {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 1080px; margin: 0 auto;
   gap: clamp(14px, 2vw, 24px);
 }
 .card {
@@ -191,8 +192,9 @@ h1 {
   .games { grid-template-columns: 1fr; max-width: 560px; margin: 0 auto; }
   .info { grid-template-columns: 1fr; max-width: 560px; margin-left: auto; margin-right: auto; }
 }
-/* telefono in orizzontale: tre schede compatte */
+/* telefono in orizzontale: quattro schede compatte */
 @media (orientation: landscape) and (max-height: 520px) {
+  .games { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; }
   #hub { padding-top: 16px; }
   .top { margin-bottom: 14px; }
   h1 { font-size: 34px; }

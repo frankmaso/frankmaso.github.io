@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Impatto</title>
+<meta name="claude:search" content="Impatto: gioco 3D in prima persona di arti marziali in cui si distrugge tutto con pugni, colpi di palmo, fendenti di taglio, montanti e pugni a martello, comandati dai gesti delle mani davanti alla webcam oppure da mouse e tastiera. Muri di mattoni, pietra e intonaco, alberi, bambù, casse, vasi e lanterne si sbriciolano e crollano a pochi passi, in un cortile al tramonto, mentre automi di legno e di pietra attaccano. Picchiaduro e simulatore di distruzione con fisica dei crolli.">
+<meta name="description" content="Impatto: pugni, palmi e fendenti guidati dalle tue mani davanti alla webcam. Sfonda muri, abbatti alberi e smonta gli automi.">
+<meta name="theme-color" content="#1c1210">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700;800&family=Barlow:wght@400;600&display=swap">
+<style>
+:root{--ink:#fff1e6;--dim:#dcc0ab;--acc:#ff8a3a;--bg:#1c1210;--card:rgba(32,18,14,.78);--line:rgba(255,200,160,.22)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 'Barlow',system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#vid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}.hud.on{opacity:1}
+.bars{position:absolute;left:16px;top:14px;width:min(250px,34vw);display:grid;gap:7px}
+.bar span{font:600 14px 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:var(--dim);display:flex;justify-content:space-between;text-shadow:0 1px 4px #000}
+.bar i{display:block;height:9px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden;border:1px solid rgba(255,255,255,.15)}
+.bar b{display:block;height:100%;width:100%;background:#6be39a;border-radius:5px;transition:width .12s}
+#kib{background:linear-gradient(90deg,#ffcf6a,var(--acc))}
+#info{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;white-space:nowrap;text-shadow:0 1px 8px #000}
+#info b{display:block;font:800 22px/1.1 'Barlow Condensed',sans-serif;letter-spacing:.03em}#info span{font-size:14px;color:var(--dim)}
+#scorew{position:absolute;right:16px;top:70px;text-align:right;text-shadow:0 1px 6px #000}
+#scorew span{display:block;font-size:13px;color:var(--dim)}#score{font:800 30px/1 'Barlow Condensed',sans-serif}
+#combo{position:absolute;right:18px;top:40%;text-align:right;opacity:0;transform:scale(.9);transition:opacity .15s,transform .15s}
+#combo.on{opacity:1;transform:none}
+#cbn{display:block;font:800 64px/.9 'Barlow Condensed',sans-serif;color:var(--acc);text-shadow:0 0 22px var(--acc),0 2px 4px #000}
+#combo span{font:700 16px 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:var(--ink)}
+#combo i{display:block;width:120px;height:4px;margin:6px 0 0 auto;background:rgba(0,0,0,.4);border-radius:2px;overflow:hidden}#cbb{display:block;height:100%;background:var(--acc)}
+#fury{position:absolute;right:18px;top:calc(40% + 110px);font:800 26px 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 0 18px var(--acc),0 0 40px var(--acc);opacity:0;transition:opacity .2s}
+#fury.on{opacity:1;animation:pulse .5s ease-in-out infinite alternate}@keyframes pulse{to{transform:scale(1.08)}}
+#msg{position:fixed;left:0;right:0;top:22%;text-align:center;font:800 clamp(34px,6vw,68px)/1.02 'Barlow Condensed',sans-serif;padding:0 16px;text-shadow:0 0 26px rgba(255,140,60,.85),0 2px 6px #000;opacity:0;transition:opacity .35s;pointer-events:none;letter-spacing:.02em}
+#msg small{display:block;font:500 clamp(16px,2.2vw,21px) 'Barlow',sans-serif;color:var(--dim);margin-top:10px;text-shadow:0 1px 8px #000}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(255,30,10,.75));opacity:0}
+#guardV{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .15s;background:radial-gradient(ellipse at 50% 55%,transparent 50%,rgba(125,255,176,.28) 100%)}
+#tgt{position:fixed;left:0;top:0;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;pointer-events:none;display:none;
+  background:conic-gradient(#ff4a2a calc(var(--k,0)*360deg),rgba(255,80,40,.15) 0);-webkit-mask:radial-gradient(circle,transparent 58%,#000 60%);mask:radial-gradient(circle,transparent 58%,#000 60%);filter:drop-shadow(0 0 8px #ff3a1a)}
+#warn{position:fixed;left:50%;top:32%;transform:translateX(-50%);font:800 24px 'Barlow Condensed',sans-serif;color:#ffd0b8;text-align:center;text-shadow:0 0 18px #ff3a1a,0 2px 4px #000;opacity:0;transition:opacity .2s;pointer-events:none}
+#warn.on{opacity:1}
+#toast{position:fixed;left:50%;top:64px;transform:translateX(-50%);font:700 20px 'Barlow Condensed',sans-serif;letter-spacing:.03em;white-space:nowrap;text-shadow:0 0 14px rgba(255,140,60,.8),0 2px 4px #000;opacity:0;transition:opacity .3s;pointer-events:none}
+.mk{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:2px solid rgba(255,255,255,.75);box-shadow:0 0 10px var(--acc),inset 0 0 8px var(--acc);pointer-events:none;display:none}
+.mk.on{display:block}.mk.open{border-radius:30%;border-color:var(--acc)}
+.mk::after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff}
+#gest{position:fixed;left:12px;bottom:12px;display:grid;gap:4px;pointer-events:none;opacity:0;transition:opacity .4s}
+#gest.on{opacity:1}
+#gest div{display:flex;align-items:center;gap:8px;padding:3px 10px 3px 5px;border-radius:10px;background:rgba(28,14,10,.55);border:1px solid var(--line);font:600 14px 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:var(--dim);transition:background .15s,border-color .15s}
+#gest svg{width:24px;height:24px;flex:none}
+#gest div.act{background:rgba(255,140,60,.38);border-color:var(--acc);color:#fff}
+#gest div.ok::after{content:'✓';color:#7dffb0;margin-left:auto;padding-left:8px;font-weight:800}
+@media(max-height:620px),(max-width:700px){#gest{display:none}}
+@media(max-width:700px){#info{top:64px}#scorew{top:110px}}
+#tbtn{position:fixed;left:12px;bottom:14px;display:none;gap:10px;z-index:6}#tbtn.on{display:flex}#tbtn button{min-height:60px;min-width:96px;touch-action:none}
+#cam{position:fixed;right:12px;bottom:12px;width:clamp(130px,17vw,210px);border-radius:10px;overflow:hidden;border:1px solid rgba(255,200,150,.35);display:none;background:#000;z-index:4}
+#cam.on{display:block}#camc{width:100%;display:block}
+#camstat{position:absolute;left:0;right:0;bottom:0;font-size:12px;padding:3px 8px;background:rgba(0,0,0,.6)}
+.hc{position:fixed;left:0;top:0;transform:translate(-50%,-190%);padding:2px 10px;border-radius:12px;font:700 13px 'Barlow Condensed',sans-serif;background:rgba(28,14,10,.72);border:1.5px solid #7f6a5a;color:#e8d4c4;pointer-events:none;display:none;white-space:nowrap;z-index:5}
+.hc.fist{border-color:var(--acc);color:#fff}.hc.open{border-color:#ffe0a0;color:#fff4d8}.hc.guardia{border-color:#7dffb0}
+.btnbar{position:fixed;right:12px;top:12px;display:none;gap:8px;z-index:6}.btnbar.on{display:flex}
+button{font:700 17px 'Barlow Condensed',sans-serif;letter-spacing:.03em;color:var(--ink);background:rgba(60,30,20,.62);border:1px solid rgba(255,190,140,.45);border-radius:10px;padding:10px 18px;min-height:46px;cursor:pointer;transition:background .15s,transform .1s;position:relative;overflow:hidden}
+button:hover{background:rgba(120,56,30,.78)}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.big{font-size:21px;padding:14px 26px;min-height:58px}
+button.main{background:linear-gradient(180deg,#ff8f3e,#d24a1c);border-color:#ffd0a0;box-shadow:0 0 26px rgba(255,120,50,.45)}
+button .dw{position:absolute;left:0;bottom:0;height:4px;width:0;background:#fff;box-shadow:0 0 8px #fff}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;z-index:8}
+.screen.on{display:flex}.screen>.card{margin:auto}
+#start,#menu{background:linear-gradient(180deg,rgba(20,10,8,.15),rgba(20,10,8,.55) 45%,rgba(16,8,6,.92))}
+.card{width:min(940px,100%);text-align:center}
+h1{margin:0;font:800 clamp(64px,13vw,150px)/.9 'Barlow Condensed',sans-serif;letter-spacing:.02em;color:#fff4ea;text-shadow:0 0 34px rgba(255,120,50,.8),0 4px 0 #6a2a14}
+.sub{margin:12px auto 20px;color:var(--ink);font-size:clamp(16px,2.2vw,19px);max-width:640px;text-shadow:0 1px 8px #000}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:12px 0}
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:18px 0 8px;text-align:left}
+.how div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 12px 10px;font-size:13px;color:var(--dim);display:grid;grid-template-columns:34px 1fr;column-gap:10px;align-items:start}
+.how svg{width:34px;height:34px;grid-row:span 3}.how b{color:var(--ink);font:700 17px/1.2 'Barlow Condensed',sans-serif}.how span{line-height:1.35}.how em{font-style:normal;color:#ffd27a;font-size:12px;margin-top:3px}
+@media(max-width:760px){.how{grid-template-columns:minmax(0,1fr)}}
+.opts{display:flex;flex-wrap:wrap;gap:14px 22px;justify-content:center;align-items:center;margin:12px 0 4px;font-size:14px;color:var(--dim)}
+.sw{display:flex;gap:8px;align-items:center}.sw button{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid transparent}
+.sw button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 14px currentColor}
+input[type=range]{accent-color:var(--acc);width:120px}
+#err{color:#ffb4a8;max-width:640px;margin:10px auto 0;font-size:15px}
+.note{font-size:13px;color:#c9ab96;margin-top:12px}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:20px 0}
+.modes button{display:block;text-align:left;padding:16px 18px;min-height:160px;font:400 15px/1.4 'Barlow',sans-serif;letter-spacing:0;color:var(--dim);background:var(--card)}
+.modes button b{display:block;font:800 28px/1.05 'Barlow Condensed',sans-serif;color:var(--ink);margin-bottom:6px}
+.modes button em{display:block;font-style:normal;margin-top:8px;color:#ffd27a;font-size:13px}
+@media(max-width:760px){.modes{grid-template-columns:minmax(0,1fr)}.modes button{min-height:0}}
+#calib{background:rgba(16,8,6,.6)}#calib .card{max-width:480px}
+#calTxt{font:800 30px 'Barlow Condensed',sans-serif;margin:10px 0 4px}
+#calib i{display:block;width:min(340px,76vw);height:8px;margin:14px auto;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+#calib i b{display:block;height:100%;width:0;background:var(--acc);transition:width .1s}
+#calSteps{display:flex;gap:8px;justify-content:center;margin-top:8px}
+#calSteps span{padding:4px 10px;border-radius:10px;border:1px solid #6a4a3a;font-size:13px;color:#b49a88}
+#calSteps span.on{border-color:var(--acc);color:#ffe6d0}#calSteps span.ok{border-color:#6be39a;color:#bff5d6}
+#loading{background:rgba(16,8,6,.85)}#loading i{display:block;width:min(360px,80vw);height:6px;margin:14px auto;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#loading b{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#over .card{background:rgba(28,14,10,.86);border:1px solid rgba(255,190,140,.35);border-radius:16px;padding:20px 24px;width:min(560px,100%)}
+#over h2{margin:0;font:800 clamp(40px,6vw,56px)/1 'Barlow Condensed',sans-serif}
+#over .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:14px 0}
+#over .stats div{background:rgba(255,255,255,.06);border-radius:10px;padding:8px}#over .stats b{display:block;font:800 28px 'Barlow Condensed',sans-serif}#over .stats span{font-size:13px;color:var(--dim)}
+#pause{background:rgba(16,8,6,.6);backdrop-filter:blur(3px)}
+#cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 14px var(--acc);pointer-events:none;display:none;z-index:20}
+#cur.on{display:block}
+#side{position:fixed;right:12px;top:72px;display:none;flex-direction:column;gap:8px;z-index:6}#side.on{display:flex}
+#side button{font-size:15px;min-height:40px;padding:6px 12px}
+#side.on~.hud #scorew{display:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"../aura/vendor/three/build/three.module.js","three/addons/":"../aura/vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Scena di gioco 3D"></canvas>
+<video id="vid" playsinline muted></video>
+<div id="guardV"></div>
+<div id="side"><button id="resetBtn" type="button">Ricostruisci il cortile</button><button id="foeBtn" type="button">Chiama un avversario</button><button id="infBtn" type="button" aria-pressed="true">Energia infinita: sì</button></div>
+<div class="hud" id="hud">
+  <div class="bars">
+    <div class="bar" id="hpbar"><span>Vita <em id="hpt">100</em></span><i><b id="hpb"></b></i></div>
+    <div class="bar"><span>Energia <em id="kit">100</em></span><i><b id="kib"></b></i></div>
+  </div>
+  <div id="info"><b id="mname">Cortile libero</b><span id="mstat"></span></div>
+  <div id="scorew"><span>Punti</span><b id="score">0</b></div>
+  <div id="combo"><b id="cbn">0</b><span>COLPI DI FILA</span><i><b id="cbb"></b></i></div>
+  <div id="fury">FURIA</div>
+</div>
+<div class="mk" id="mk0"></div><div class="mk" id="mk1"></div>
+<div id="tgt"></div><div id="flash"></div><div id="hurt"></div>
+<div id="msg"></div>
+<div id="warn"></div><div id="toast"></div>
+<div id="gest" aria-hidden="true"></div>
+<div id="cam"><canvas id="camc" width="240" height="180"></canvas><div id="camstat">Mani: —</div></div>
+<div class="hc" id="hc0"></div><div class="hc" id="hc1"></div>
+<div id="cur"></div>
+<div id="tbtn"><button id="gBtn" type="button">Guardia</button><button id="tBtn" type="button">Terremoto</button></div>
+<div class="btnbar" id="btnbar"><button id="pauseBtn" type="button">Pausa</button><button id="menuBtn" type="button">Menu</button></div>
+
+<div class="screen on" id="start"><div class="card">
+  <h1>IMPATTO</h1>
+  <p class="sub">Pugni, palmi e fendenti guidati dalle tue mani davanti alla webcam. Tutto ciò che ti sta attorno si spacca: muri, alberi, colonne, casse e gli automi che ti vengono addosso.</p>
+  <div class="row"><button class="big main" id="bHand" type="button">Combatti con le mani (webcam)</button><button class="big" id="bMouse" type="button">Gioca con mouse e tastiera</button></div>
+  <div id="err" role="alert"></div>
+  <div class="how" id="how"></div>
+  <div class="opts">
+    <div class="sw" id="colors"><span>Colore dei colpi</span></div>
+    <label>Sensibilità <input type="range" id="sens" min="0.7" max="1.5" step="0.05" value="1"></label>
+    <button id="recal" type="button" style="min-height:34px;padding:4px 12px;font-size:14px">Ricalibra le mani</button>
+  </div>
+  <p class="note">Mettiti a circa un metro e mezzo dalla webcam, con buona luce. I colpi contano se sono veloci: scatta e ritrai, come in palestra.<br>Se hai già calibrato le mani in Aura, la calibrazione viene riusata.</p>
+</div></div>
+<div class="screen" id="menu"><div class="card">
+  <h1 style="font-size:clamp(48px,8vw,86px)">IMPATTO</h1>
+  <div class="modes">
+    <button class="dwell" id="mDojo" type="button"><b>Cortile libero</b>Muri di mattoni, lanterne, alberi in fiore, bambù e manichini a due passi da te. Energia infinita: prova ogni colpo.<em>Puoi chiamare avversari quando vuoi</em></button>
+    <button class="dwell" id="mPerc" type="button"><b>Sfondamento</b>Cinque tratti di vicolo, ognuno chiuso da un muro. Abbatti gli automi, sfonda il muro al centro e avanza fino al portone.<em id="rec_percorso"></em></button>
+    <button class="dwell" id="mAss" type="button"><b>Assedio</b>Cinque ondate di automi che arrivano sfondando le mura del cortile. Para con la guardia, contrattacca, resisti.<em id="rec_assedio"></em></button>
+  </div>
+  <div class="row"><button class="dwell" id="mBack" type="button">Indietro</button></div>
+  <p class="note" id="menuNote"></p>
+</div></div>
+<div class="screen" id="calib"><div class="card"><h2>Calibrazione</h2><p class="note" style="margin-top:0">Serve a distinguere il pugno dalla mano aperta. Una mano alla volta va benissimo.</p>
+  <p id="calTxt">Chiudi il pugno</p><p id="calSub" class="note"></p><i><b id="calBar"></b></i>
+  <div id="calSteps"><span>Pugno</span><span>Mano aperta</span><span>Coppa</span></div>
+  <div class="row"><button id="calSkip" type="button">Salta</button></div></div></div>
+<div class="screen" id="loading"><div class="card"><p id="ltxt">Avvio la webcam…</p><i><b id="lbar"></b></i><p class="note" id="lsub"></p></div></div>
+<div class="screen" id="pause"><div class="card" style="max-width:460px;background:rgba(28,14,10,.9);border:1px solid rgba(255,190,140,.4);border-radius:16px;padding:24px">
+  <h2 style="margin:0;font:800 40px 'Barlow Condensed',sans-serif">In pausa</h2><p class="note">Riprendi quando sei pronto.</p>
+  <div class="row"><button class="big main dwell" id="resumeBtn" type="button">Riprendi</button><button class="big dwell" id="pmenuBtn" type="button">Menu</button></div></div></div>
+<div class="screen" id="over"><div class="card"><h2 id="otitle">Vittoria</h2><div class="stats" id="ostats"></div><p id="obest" class="note"></p>
+  <div class="row"><button class="main dwell" id="bRetry" type="button">Riprova</button><button class="dwell" id="bMenu" type="button">Menu</button></div></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

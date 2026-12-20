@@ -42,6 +42,17 @@ const GIOCHI = [
     gesti: ['Scudo', 'Telecinesi', 'Vista Arcana: indice e medio'],
     modi: 'Radura · Palude · Accademia di Magia',
   },
+  {
+    id: 'impatto',
+    nome: 'Impatto',
+    url: '/impatto/',
+    img: 'img/impatto.webp',
+    colore: '#ff7a3a', colore2: '#ffd27a',
+    motto: 'Pugni, palmi e fendenti: tutto attorno a te si spacca.',
+    descr: 'Sfonda muri di mattoni e pietra, taglia alberi e colonne, smonta gli automi che ti vengono addosso.',
+    gesti: ['Pugno verso la webcam: colpo diretto', 'Palmo aperto in avanti: scaglia via il muro', 'Mano di taglio di lato: fendente'],
+    modi: 'Cortile libero · Sfondamento · Assedio',
+  },
 ];
 
 const $ = (s) => document.querySelector(s);
