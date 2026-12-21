@@ -21,6 +21,7 @@ button:focus-visible{outline:2px solid #ffc46b;outline-offset:2px}
 #hint{position:fixed;left:50%;top:max(20px,env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);text-align:center;padding:9px 16px;border-radius:12px;background:rgba(12,20,27,.6);transition:opacity .5s}
 #bar{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:max-content;max-width:calc(100% - 20px);transition:opacity .4s}
 #bar button{padding:0 14px}
+#skel[aria-pressed=true]{color:#7fdcff}
 #rec::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#ff4b3e;margin-right:9px}
 #rec.on::before{border-radius:2px}
 #help{position:fixed;right:16px;top:max(16px,env(safe-area-inset-top));width:min(360px,calc(100% - 32px));max-height:calc(100% - 100px);overflow:auto;background:rgba(9,15,20,.94);border-radius:16px;padding:20px}
@@ -45,6 +46,7 @@ button:focus-visible{outline:2px solid #ffc46b;outline-offset:2px}
 <nav id="bar" hidden>
   <button id="rec">Registra</button>
   <button id="style">Ologramma</button>
+  <button id="skel" aria-pressed="true">Scheletro</button>
   <button id="reset">Ricomincia</button>
   <button id="flip">Cambia camera</button>
   <button id="ask">Gesti</button>
@@ -57,7 +59,7 @@ button:focus-visible{outline:2px solid #ffc46b;outline-offset:2px}
     <dt>Pugno chiuso</dt><dd>Lo afferri e lo sposti con una mano</dd>
     <dt>Avvicina le due mani fino a unirle</dt><dd>Il globo collassa e sparisce</dd>
     <dt>Mouse o tocco</dt><dd>Trascina, rotella per lo zoom, doppio clic per aprire o chiudere</dd>
-    <dt>Tastiera</dt><dd>R registra, S stile, H nasconde i comandi</dd>
+    <dt>Tastiera</dt><dd>R registra, S stile, M scheletro delle mani, H nasconde i comandi</dd>
   </dl>
   <small>three.js, MediaPipe Hand Landmarker. Texture della Terra: Solar System Scope, dagli esempi di three.js.</small>
   <button id="close">Chiudi</button>
@@ -91,25 +93,27 @@ const U={
   uVid:{value:vtex},uMask:{value:mtex},uSkin:{value:new THREE.Vector2(.45,.6)},
   uDay:{value:tex(TEX.day)},uNight:{value:tex(TEX.night)},uBrc:{value:tex(TEX.brc)},
   uSun:{value:new THREE.Vector3(-.62,.5,.62).normalize()},uAmb:{value:new THREE.Vector3(.35,.38,.42)},
-  uReal:{value:0},uOn:{value:0},uGrab:{value:0},uClouds:{value:0},
+  uReal:{value:0},uOn:{value:0},uGrab:{value:0},uGhost:{value:.16},uClouds:{value:0},
   uGlobe:{value:new THREE.Vector4(0,0,1,1)}, // centro (frazione schermo), raggio in altezze, aspect
   uTouch:{value:[new THREE.Vector4(),new THREE.Vector4()]}
 };
 const COMMON=`
 precision highp float;
-uniform float uT,uMir,uCam,uReal,uOn,uGrab,uClouds;
+uniform float uT,uMir,uCam,uReal,uOn,uGrab,uGhost,uClouds;
 uniform vec2 uRes,uK,uSkin; uniform vec3 uSun,uAmb; uniform vec4 uGlobe,uTouch[2];
 uniform sampler2D uVid,uMask,uDay,uNight,uBrc;
 vec2 vidUv(vec2 s){vec2 v=(s-.5)*uK+.5; if(uMir>.5)v.x=1.-v.x; return v;}
 vec2 chroma(vec3 c){return vec2(-.169*c.r-.331*c.g+.5*c.b,.5*c.r-.419*c.g-.081*c.b)+.5;}
-// quanto la mano vera copre il globo in questo pixel
-float hand(){
+// dove si trova la mano vera in questo pixel
+float handRaw(){
   if(uCam<.5) return 0.;
   vec2 v=vidUv(gl_FragCoord.xy/uRes); vec4 m=texture2D(uMask,v);
   if(m.r<.01) return 0.;
   float skin=1.-smoothstep(.045,.1,distance(chroma(texture2D(uVid,v).rgb),uSkin));
   return clamp(max(smoothstep(.35,.8,m.g),smoothstep(.12,.55,m.r)*skin),0.,1.);
 }
+// la mano sta DIETRO il globo: se ne intravede solo un velo (uGhost)
+float hand(){return handRaw()*uGhost;}
 float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
 vec3 film(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
 vec3 toS(vec3 c){return pow(max(c,0.),vec3(1./2.2));}
@@ -181,7 +185,7 @@ void main(){
   vec3 N=normalize(vN), V=normalize(cameraPosition-vW);
   float edge=mix(-1.25,1.25,uReal), m=smoothstep(edge+.02,edge-.02,N.y);
   float sweep=exp(-abs(N.y-edge)*22.)*step(.01,uReal)*step(uReal,.99);
-  float vis=(1.-hand())*smoothstep(0.,.25,uOn);
+  float hr=handRaw(), vis=(1.-hr*uGhost*m)*smoothstep(0.,.25,uOn);
 #ifdef BACK
   gl_FragColor=vec4(holo(-N,V,1.)*(1.-m)*vis,0.); return;
 #endif
@@ -208,11 +212,11 @@ void main(){
   c=toS(film(c*.92));
   for(int i=0;i<2;i++){ // dove le dita toccano
     float d=distance(N,uTouch[i].xyz);
-    float w=uTouch[i].w*(exp(-d*d*60.)*.3+exp(-pow((d-.12-.08*fract(uT*.9))*38.,2.))*.5*(1.-fract(uT*.9)));
-    c+=vec3(1.,.77,.42)*w; h+=vec3(1.,.77,.42)*w;
+    float w=uTouch[i].w*(exp(-d*d*60.)*.14+exp(-pow((d-.12-.08*fract(uT*.9))*38.,2.))*.5*(1.-fract(uT*.9)));
+    c+=vec3(.4,.88,1.)*w; h+=vec3(.4,.88,1.)*w;
   }
   vec3 o=mix(h,c,m)+vec3(.5,.92,1.)*sweep;
-  gl_FragColor=vec4(o*vis,mix(.3,1.,m)*vis);
+  gl_FragColor=vec4(o*vis,mix(.3+.5*hr,1.,m)*vis);
 }`;
 const uRot={value:new THREE.Matrix3()}, sphere=new THREE.SphereGeometry(1,128,80);
 const back=new THREE.Mesh(sphere,mat(GV,GF,{side:THREE.BackSide,defines:{BACK:1},uniforms:{uRot}})); back.renderOrder=1;
@@ -252,9 +256,51 @@ spark.renderOrder=4; spark.frustumCulled=false; globe.add(spark);
 
 /* luci sulla punta delle dita */
 const glow=()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat(`varying vec2 vP;void main(){vP=position.xy*2.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-`varying vec2 vP;uniform float uI;void main(){float r=length(vP);float a=(exp(-r*r*60.)*1.3+exp(-r*r*9.)*.32)*(1.-smoothstep(.7,1.,r));gl_FragColor=vec4(mix(vec3(1.,.72,.36),vec3(1.),exp(-r*r*70.))*a*uI,0.);}`,
+`varying vec2 vP;uniform float uI;void main(){float r=length(vP);float a=(exp(-r*r*60.)*1.3+exp(-r*r*9.)*.32)*(1.-smoothstep(.7,1.,r));gl_FragColor=vec4(mix(vec3(.25,.8,1.),vec3(1.),exp(-r*r*70.))*a*uI,0.);}`,
 {depthTest:false,uniforms:{uI:{value:0}}}));m.renderOrder=9;scene.add(m);return m};
 const tips=[glow(),glow(),glow(),glow()], seed=glow();
+
+/* mano ricostruita: volume traslucido, contorno, ossa e 21 punti di tracciamento, in un solo shader per mano */
+const RAD=[.2,.15,.12,.1,.085,.13,.095,.082,.07,.13,.098,.085,.072,.125,.092,.08,.068,.115,.08,.07,.06];
+const handMat=()=>mat(`varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xy;gl_Position=projectionMatrix*viewMatrix*w;}`,`
+varying vec2 vP; uniform vec4 uP[21]; uniform float uShow,uPinch,uS,uPx;
+float body=1e3,bone=1e3,flow=0.;
+void seg(int ia,int ib,float vis){
+  vec4 a=uP[ia],b=uP[ib]; vec2 pa=vP-a.xy,ba=b.xy-a.xy; float h=clamp(dot(pa,ba)/max(dot(ba,ba),1e-6),0.,1.),l=length(pa-ba*h);
+  float d=l-mix(a.z,b.z,h), k=uS*.045, q=clamp(.5+.5*(body-d)/k,0.,1.); body=mix(body,d,q)-k*q*(1.-q);
+  if(vis>.5&&l<bone){bone=l;flow=h;}
+}
+void main(){
+  SEGS
+  float in_=smoothstep(uPx,-uPx,body), depth=clamp(-body/(uS*.1),0.,1.);
+  float edge=1.-smoothstep(uPx*.7,uPx*2.,abs(body)), rim=in_*pow(1.-depth,2.2), aura=exp(-max(body,0.)/(uS*.045))*(1.-in_);
+  vec2 g=abs(fract(vP/(uS*.085))-.5); float mesh=in_*(1.-smoothstep(.0,.07,.5-max(g.x,g.y)));
+  float w=max(uPx*1.1,uS*.009), ln=1.-smoothstep(w,w+uPx*1.4,bone), lg=exp(-bone/(uS*.028));
+  float pulse=.75+.25*smoothstep(.8,1.,sin(flow*3.+uT*-5.)*.5+.5);
+  float dot_=0.,ring=0.,dg=0.;
+  for(int i=0;i<21;i++){ float l=distance(vP,uP[i].xy), tip=uP[i].w, rr=uS*mix(.022,.032,tip);
+    dot_=max(dot_,1.-smoothstep(rr,rr+uPx*1.4,l)); dg=max(dg,exp(-l/(uS*.035)));
+    ring=max(ring,tip*(1.-smoothstep(uPx*.6,uPx*1.7,abs(l-uS*.062)))); }
+  float pl=0.; { vec2 a=uP[4].xy,b=uP[8].xy-a,pa=vP-a; float h=clamp(dot(pa,b)/max(dot(b,b),1e-6),0.,1.); pl=(1.-smoothstep(uPx*.6,uPx*1.8,length(pa-b*h)))*uPinch; }
+  vec3 az=vec3(.18,.76,1.), hi=vec3(.5,.9,1.);
+  vec3 c=az*(rim*.34+in_*.05+mesh*.1+edge*.62+aura*.16)+az*(lg*.32+dg*.4)+hi*(ln*pulse*.85+pl*.8)+vec3(.42,.9,1.)*dot_+hi*ring*.75;
+  float al=clamp(in_*.1+lg*.3+dg*.35+ln*.6+dot_*.95+edge*.3,0.,1.); // scurisce appena sotto le linee: restano leggibili anche sulle nuvole
+  gl_FragColor=vec4(c,al)*uShow;
+}`.replace('SEGS',[[0,1,1],[1,2,1],[2,3,1],[3,4,1],[0,5,1],[5,6,1],[6,7,1],[7,8,1],[5,9,1],[9,10,1],[10,11,1],[11,12,1],[9,13,1],[13,14,1],[14,15,1],[15,16,1],[13,17,1],[17,18,1],[18,19,1],[19,20,1],[0,17,1],[0,9,0],[0,13,0],[1,5,0]].map(([a,b,v])=>`seg(${a},${b},${v}.);`).join('')),
+  {depthTest:false,uniforms:{uP:{value:Array.from({length:21},()=>new THREE.Vector4())},uShow:{value:0},uPinch:{value:0},uS:{value:1},uPx:{value:.01}}});
+const rigs=[0,1].map(()=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),handMat());m.renderOrder=8;m.visible=false;scene.add(m);return{m,h:null}});
+let skeleton=true;
+function drawHands(dt){
+  for(const r of rigs)if(r.h&&!hands.includes(r.h))r.h=null;
+  for(const h of hands)if(!rigs.some(r=>r.h===h)){const r=rigs.find(r=>!r.h);if(r)r.h=h}
+  for(const r of rigs){const u=r.m.material.uniforms,h=r.h;
+    u.uShow.value+=((h&&skeleton?1:0)-u.uShow.value)*(1-Math.exp(-dt*(h?9:14))); r.m.visible=u.uShow.value>.01; if(!h)continue;
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; const s=h.sm.size;
+    h.sm.p.forEach((q,i)=>{u.uP.value[i].set(q.x,q.y,RAD[i]*s,i&&i%4===0?1:0);x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)});
+    const pad=s*.38; r.m.position.set((x0+x1)/2,(y0+y1)/2,0); r.m.scale.set(x1-x0+2*pad,y1-y0+2*pad,1);
+    u.uS.value=s; u.uPx.value=H/U.uRes.value.y*Math.max(1,ratio*.8); u.uPinch.value+=((h.pinch?1:0)-u.uPinch.value)*.25;
+  }
+}
 
 /* ---------- mani ---------- */
 let landmarker=null,lastVid=-1,hands=[];
@@ -286,6 +332,9 @@ function track(list,t){
 }
 function feed(h,g,t){
   const dt=clamp(t-(h.seen??t-.033),.008,.1); h.seen=t; h.rawPalm=g.palm; h.p=g.p; h.lm=g.lm; h.size=g.size; h.ratio=g.ratio;
+  // scheletro: segue la mano senza ritardo quando si muove, smorza il tremolio quando è ferma
+  if(!h.sm)h.sm={p:g.p.map(q=>q.clone()),size:g.size}; h.sm.size+=(g.size-h.sm.size)*.4;
+  h.sm.p.forEach((q,i)=>q.lerp(g.p[i],clamp(.35+q.distanceTo(g.p[i])/g.size*9,0,1)));
   h.fc=clamp(h.fc+(g.fist?1:-1),0,4); const f=h.fist?h.fc>0:h.fc>=3;
   const was=h.pinch; h.fist=f; h.pinch=!f&&!g.fist&&(was?g.ratio<.5:g.ratio<.27);
   if(h.pinch!==was)h.since=t;
@@ -385,9 +434,11 @@ function step(dt){
   U.uGlobe.value.set(S.pos.x/W+.5,S.pos.y/H+.5,Math.max(R/H,.02),cam.aspect);
   rings[0].rotation.y=.2+Math.sin(now*.3)*.12; rings[1].rotation.y=-.38+Math.cos(now*.23)*.12;
   spark.material.uniforms.uPx.value=ratio*Math.max(.8,innerHeight/900);
+  U.uGhost.value+=((S.key?.07:.2)-U.uGhost.value)*e(8); // mentre lavori la mano sfuma ancora di più
+  drawHands(dt);
   // dita
   tips.forEach((m,i)=>{const h=hands[i>>1],uI=m.material.uniforms.uI; let v=0;
-    if(h){const q=h.p[i&1?4:8]; m.position.set(q.x,q.y,0); m.scale.setScalar(h.size*.55); v=h.fist?0:h.pinch?.9:clamp(1.15-h.ratio,.0,.6)}
+    if(h){const q=h.sm.p[i&1?4:8]; m.position.set(q.x,q.y,0); m.scale.setScalar(h.size*.5); v=h.fist?0:h.pinch?.7:clamp(.9-h.ratio,.0,.35)}
     uI.value+=(v-uI.value)*e(14)});
   S.seedK+=((S.seedAt?1:0)-S.seedK)*e(10); if(S.seedAt)seed.position.set(S.seedAt.x,S.seedAt.y,0);
   seed.scale.setScalar(H*.32*(.6+.4*S.seedK+.05*Math.sin(now*9))); seed.material.uniforms.uI.value=S.seedK*1.2;
@@ -456,8 +507,9 @@ $('go').onclick=async()=>{ audio(); $('go').disabled=true; $('go').textContent='
   catch(e){ console.error(e); $('msg').textContent=e.name==='NotAllowedError'?'La fotocamera è bloccata. Se stai guardando un’anteprima, apri il file in Chrome; altrimenti consenti la fotocamera dall’icona accanto all’indirizzo.'
     :e.name==='NotFoundError'?'Non trovo nessuna fotocamera collegata.':e.name==='NotReadableError'?'La fotocamera è occupata da un’altra app: chiudila e riprova.':'Qui la fotocamera non è disponibile: apri la pagina in Chrome da un indirizzo https o dal file sul computer.' }
   $('go').disabled=false; $('go').textContent='Accendi la fotocamera'; };
-$('demo').onclick=()=>{audio();S.posT.set(0,0);enter();$('flip').hidden=true;sfx('open')};
+$('demo').onclick=()=>{audio();S.posT.set(0,0);enter();$('flip').hidden=$('skel').hidden=true;sfx('open')};
 $('style').onclick=()=>{S.real=!S.real;$('style').textContent=S.real?'Ologramma':'Terra reale'};
+$('skel').onclick=()=>{skeleton=!skeleton;$('skel').setAttribute('aria-pressed',skeleton)};
 $('reset').onclick=()=>{if(S.on)shut();S.used={}};
 $('flip').onclick=async()=>{facing=facing==='user'?'environment':'user';try{await camera()}catch(e){facing=facing==='user'?'environment':'user';say('Su questo dispositivo c’è una sola fotocamera.');camera().catch(()=>{})}};
 $('ask').onclick=()=>$('help').hidden=!$('help').hidden; $('close').onclick=()=>$('help').hidden=true;
@@ -473,7 +525,7 @@ $('rec').onclick=()=>{
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type:mt}));a.download='mappamondo.'+(mt.includes('mp4')?'mp4':'webm');a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);say('Video salvato nei download.')};
   rec.start(500); $('rec').classList.add('on'); $('rec').textContent='Ferma';
 };
-addEventListener('keydown',e=>{if(e.repeat||$('bar').hidden)return;const k=e.key.toLowerCase();if(k==='r')$('rec').click();if(k==='s')$('style').click();if(k==='h')document.body.classList.toggle('quiet')});
+addEventListener('keydown',e=>{if(e.repeat||$('bar').hidden)return;const k=e.key.toLowerCase();if(k==='r')$('rec').click();if(k==='s')$('style').click();if(k==='m')$('skel').click();if(k==='h')document.body.classList.toggle('quiet')});
 
 /* mouse e tocco */
 const c=$('c'),ptr=new Map(),wp=e=>new THREE.Vector2((e.clientX/innerWidth-.5)*W,(.5-e.clientY/innerHeight)*H); let pd=0;
