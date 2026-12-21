@@ -29,3 +29,10 @@ non arrivano al server e non stanno nel repository. Senza dati la pagina mostra 
 Gesti: 🤏 pizzica e muovi = ruota · 🤏🤏 = zoom · 👐 mani che si allargano = esplodi / entra nel nucleo · 🙌 mani che si avvicinano = ricomponi / torna su ·
 ✋ palmo fermo = vista iniziale. Voce (Chrome): «esplodi», «ricomponi», «torna a Jarvis». `jarvis/modello.js` è lo stesso costruttore di modelli di Jarvis.
 
+### Controllo del tempo (`jarvis/tempo/`)
+
+https://frankmaso.github.io/jarvis/tempo/ (anche `#s=fiore`, `#s=albero`, `#s=mela`, `#s=candela`): si chiude la mano come su una manopola e la si gira davanti
+alla fotocamera. Orario = avanti nel tempo, antiorario = indietro; mano aperta = lasci la manopola. Quattro cicli: fiore (seme → fioritura → semi),
+albero (seme → grande albero → autunno → legno secco), mela (frutticino → matura → marcescenza), candela (accesa → mozzicone → fumo).
+Alternative: trascinare in cerchio, rotella, frecce, linea del tempo, «Scorri». Da Jarvis: «controllo del tempo» (anche «… su un albero»).
+
