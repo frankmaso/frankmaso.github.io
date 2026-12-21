@@ -57,14 +57,14 @@ button{font:inherit;cursor:pointer}
  <div id="subs"></div>
  <button class="b" id="play" type="button" aria-pressed="false">▶ SCORRI</button>
 </div>
-<div id="hint">✊ IMPUGNA E GIRA IL POLSO · MEZZO GIRO = UNA VITA INTERA · ORARIO AVANTI, ANTIORARIO INDIETRO · ✋ APRI PER FERMARE</div>
+<div id="hint">✊ IMPUGNA E GIRA IL POLSO · 120° = UNA VITA INTERA · ORARIO AVANTI, ANTIORARIO INDIETRO · ✋ APRI PER FERMARE</div>
 <div id="stage"><span id="when">ORA ZERO</span><b id="ph">SEME</b></div>
 <div id="tl" role="slider" aria-label="Linea del tempo" aria-valuemin="0" aria-valuemax="100" tabindex="0"><i></i><em></em><s></s></div>
 <div id="pip"><video id="vid" playsinline muted></video><canvas id="sk"></canvas></div>
 <div id="start"><div>
  <h1>CONTROLLO<br>DEL TEMPO</h1>
  <div style="letter-spacing:.4em;color:var(--c);font-size:13px">JARVIS</div>
- <p>Chiudi la mano come se impugnassi una manopola davanti alla fotocamera e girala: in senso orario il tempo va avanti, in senso antiorario torna indietro. Basta mezzo giro del polso per attraversare tutta la vita, in un solo movimento. Apri la mano per lasciare la manopola.</p>
+ <p>Chiudi la mano come se impugnassi una manopola davanti alla fotocamera e girala: in senso orario il tempo va avanti, in senso antiorario torna indietro. Basta un terzo di giro del polso (120°) per attraversare tutta la vita, in un solo movimento. Apri la mano per lasciare la manopola.</p>
  <p style="font-size:13px">Scegli in alto un fiore, un albero, una mela o una candela.</p>
  <div class="row"><button class="b" id="go" type="button">▶ ATTIVA LA FOTOCAMERA</button><button class="b" id="nocam" type="button">USA DITO O MOUSE</button></div>
  <div id="prog"><i></i></div>
@@ -244,6 +244,7 @@ SUBJ.candela={nome:'CANDELA',view:[26,9.5,5],unit:'ore',span:12,phases:[[0,'NUOV
    const a=sg.attributes.position.array;for(let i=0;i<SM;i++){sl[i]+=.006;if(sl[i]>1)sl[i]=0;const u=sl[i];a[i*3]=Math.sin(u*9+i)*u*1.2;a[i*3+1]=H+.8+u*8;a[i*3+2]=Math.cos(u*7+i*2)*u*1.2}sg.attributes.position.needsUpdate=true}}};
 
 /* ---------- tempo: valore 0..1, fase corrente, quadrante ---------- */
+const GIRO=Math.PI*2/3; // 120° di polso = ciclo completo
 const TM={t:0,v:0,goal:null,play:false,held:false,lastPh:''};
 function choose(k){cur=SUBJ[k];clearRoot();cur.build.call(cur);TM.t=0;TM.v=0;cur.set(0);document.querySelectorAll('#subs .b').forEach(b=>b.classList.toggle('on',b.dataset.k===k));ticks();SFX.sweep&&SFX.sweep()}
 $('#subs').innerHTML=Object.entries(SUBJ).map(([k,s])=>`<button class="b" type="button" data-k="${k}">${s.nome}</button>`).join('');
@@ -293,14 +294,14 @@ function handStep(now){if(!HAND.active)return;const v=$('#vid');if(v.readyState<
  const ang=Math.atan2(L[17].y-L[5].y,(1-L[17].x)-(1-L[5].x));
  if(open){if(TM.held)SFX.release();TM.held=false;TM.goal=null;HAND.a0=null;if(!openT)openT=now}else{openT=0;if(!TM.held){TM.held=true;SFX.grab();TM.play=false;TM.v=0;$('#play').classList.remove('on');HAND.cum=0;HAND.t0=TM.t;HAND.a0=ang}
   // mezzo giro del polso (180°) = ciclo di vita completo, in un unico movimento
-  let da=ang-HAND.a0;if(da>Math.PI)da-=Math.PI*2;if(da<-Math.PI)da+=Math.PI*2;HAND.a0=ang;if(Math.abs(da)>.003)HAND.cum+=da;TM.goal=clamp(HAND.t0+HAND.cum/Math.PI,0,1);HAND.ang=HAND.cum}}
+  let da=ang-HAND.a0;if(da>Math.PI)da-=Math.PI*2;if(da<-Math.PI)da+=Math.PI*2;HAND.a0=ang;if(Math.abs(da)>.003)HAND.cum+=da;TM.goal=clamp(HAND.t0+HAND.cum/GIRO,0,1);HAND.ang=HAND.cum}}
 const sk=$('#sk'),sg=sk.getContext('2d'),HC=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 function drawSkel(Ls){sk.width=sk.clientWidth;sk.height=sk.clientHeight;sg.clearRect(0,0,sk.width,sk.height);sg.strokeStyle=TM.held?'#ffc04a':'#62e3ff';sg.lineWidth=2;Ls.forEach(lm=>HC.forEach(([a,b])=>{sg.beginPath();sg.moveTo(lm[a].x*sk.width,lm[a].y*sk.height);sg.lineTo(lm[b].x*sk.width,lm[b].y*sk.height);sg.stroke()}))}
 
 /* ---------- alternative: trascinare in cerchio, rotella, frecce, linea del tempo ---------- */
 {let drag=null;const ang=e=>Math.atan2(e.clientY-innerHeight/2,e.clientX-innerWidth/2);
  cv.addEventListener('pointerdown',e=>{au();drag=ang(e);TM.held=true;TM.v=0;HAND.cum=0;HAND.t0=TM.t;SFX.grab();TM.play=false;$('#play').classList.remove('on');cv.setPointerCapture(e.pointerId)});
- cv.addEventListener('pointermove',e=>{if(drag==null)return;const a=ang(e);let da=a-drag;if(da>Math.PI)da-=Math.PI*2;if(da<-Math.PI)da+=Math.PI*2;drag=a;HAND.cum+=da;TM.goal=clamp(HAND.t0+HAND.cum/Math.PI,0,1)});
+ cv.addEventListener('pointermove',e=>{if(drag==null)return;const a=ang(e);let da=a-drag;if(da>Math.PI)da-=Math.PI*2;if(da<-Math.PI)da+=Math.PI*2;drag=a;HAND.cum+=da;TM.goal=clamp(HAND.t0+HAND.cum/GIRO,0,1)});
  cv.addEventListener('pointerup',()=>{if(drag!=null)SFX.release();drag=null;TM.held=false;TM.goal=null});
  cv.addEventListener('wheel',e=>{au();TM.v=(e.deltaY>0?1:-1)*.012},{passive:true});
  addEventListener('keydown',e=>{if(e.key==='ArrowRight')TM.v=.01;if(e.key==='ArrowLeft')TM.v=-.01;if(e.key===' '){e.preventDefault();$('#play').click()}if(e.key==='Escape')goBack()});
@@ -316,7 +317,7 @@ let yaw=.6;R.setAnimationLoop(ms=>{const tt=ms/1000;handStep(ms);
  cur.tick&&cur.tick(tt);stepFall(tt);hud();dialDraw();composer.render()});
 const q=new URLSearchParams(location.hash.slice(1)).get('s');choose(SUBJ[q]?q:'fiore');
 $('#go').onclick=async()=>{au();$('#go').disabled=true;try{await startHand();$('#start').style.display='none'}catch(e){$('#go').disabled=false;$('#small').textContent=e&&e.name==='NotAllowedError'?'Permesso della fotocamera negato: abilitalo nelle impostazioni del sito, oppure usa dito o mouse.':'Non riesco ad avviare la fotocamera: puoi usare dito o mouse.'}};
-$('#nocam').onclick=()=>{au();$('#start').style.display='none';$('#hint').textContent=matchMedia('(pointer:coarse)').matches?'MEZZO GIRO DEL DITO ATTORNO AL CENTRO = UNA VITA INTERA · OPPURE TRASCINA LA LINEA DEL TEMPO':'MEZZO GIRO DI TRASCINAMENTO ATTORNO AL CENTRO = UNA VITA INTERA · ROTELLA · FRECCE ← →'};
+$('#nocam').onclick=()=>{au();$('#start').style.display='none';$('#hint').textContent=matchMedia('(pointer:coarse)').matches?'UN TERZO DI GIRO DEL DITO ATTORNO AL CENTRO = UNA VITA INTERA · OPPURE TRASCINA LA LINEA DEL TEMPO':'UN TERZO DI GIRO ATTORNO AL CENTRO = UNA VITA INTERA · ROTELLA · FRECCE ← →'};
 </script>
 </body>
 </html>
