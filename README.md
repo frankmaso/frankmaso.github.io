@@ -18,3 +18,14 @@ Per aggiungere un gioco: una voce in `GIOCHI` dentro `gesture-motion/hub.js` e u
 Prova in locale: `python3 -m http.server` (in locale i giochi si caricano da frankmaso.github.io).
 
 Font Oxanium (SIL OFL 1.1, vedi `fonts/LICENSE`). La vecchia pagina di prova è in `esempio.html`.
+
+## Jarvis · Modalità gesti (`jarvis/`)
+
+https://frankmaso.github.io/jarvis/ è il «visore a gesti» di Jarvis (l'assistente che gira su Claude). Su Jarvis si dice «modalità gesti»:
+Jarvis prepara un link con l'ologramma o la galassia dei concetti aperti e, con un tocco, li apre qui, dove si manovrano con le mani
+(stesso MediaPipe di Aura in `/aura/vendor/`). I dati viaggiano solo nel link dopo il `#` (`d=` JSON compresso deflate-raw, `j=` JSON semplice):
+non arrivano al server e non stanno nel repository. Senza dati la pagina mostra una lampada di prova.
+
+Gesti: 🤏 pizzica e muovi = ruota · 🤏🤏 = zoom · 👐 mani che si allargano = esplodi / entra nel nucleo · 🙌 mani che si avvicinano = ricomponi / torna su ·
+✋ palmo fermo = vista iniziale. Voce (Chrome): «esplodi», «ricomponi», «torna a Jarvis». `jarvis/modello.js` è lo stesso costruttore di modelli di Jarvis.
+

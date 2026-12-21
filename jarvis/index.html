@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Jarvis · Modalità gesti</title>
+<meta name="description" content="Modalità gesti di Jarvis: afferra, ruota, esplodi e ricomponi ologrammi e la galassia dei concetti con le mani, dalla webcam o dalla fotocamera del telefono.">
+<meta name="theme-color" content="#04080d">
+<style>
+@font-face{font-family:'Oxanium';src:url('../gesture-motion/fonts/oxanium-latin.woff2') format('woff2');font-weight:200 800;font-display:swap}
+:root{--c:#62e3ff;--o:#ffc04a;--bg:#03070b;--ink:#e9fbff;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;font:15px/1.4 'Oxanium',system-ui,sans-serif;-webkit-font-smoothing:antialiased;touch-action:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;cursor:pointer}
+.bar{position:fixed;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 10px max(14px,env(safe-area-inset-left));z-index:5;pointer-events:none}
+.bar>*{pointer-events:auto}
+.b{border:1px solid rgba(98,227,255,.55);background:rgba(4,20,30,.75);color:#9ef0ff;letter-spacing:.14em;font-size:12px;padding:9px 13px;border-radius:4px;min-height:40px}
+.b:focus-visible{outline:2px solid var(--o);outline-offset:2px}
+.b.on{background:rgba(98,227,255,.22);color:#fff}
+#tt{flex:1;min-width:0;text-align:center;letter-spacing:.3em;font-size:12px;color:var(--o);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;font-size:12px;letter-spacing:.16em;color:rgba(158,240,255,.75);z-index:4;pointer-events:none;padding:0 120px}
+#say{position:fixed;left:0;right:0;bottom:calc(52px + env(safe-area-inset-bottom));text-align:center;font-size:clamp(15px,2.2vw,20px);font-weight:600;color:#fff;text-shadow:0 0 16px rgba(98,227,255,.5);z-index:4;pointer-events:none;padding:0 16px;opacity:0;transition:opacity .4s}
+#say.on{opacity:1}
+#pip{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:clamp(110px,18vw,180px);aspect-ratio:4/3;border:1px solid rgba(98,227,255,.45);border-radius:6px;overflow:hidden;z-index:4;background:#000;display:none}
+#pip video,#pip canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#pip video{opacity:.45}
+#cur{position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2px solid rgba(110,230,255,.9);box-shadow:0 0 16px rgba(90,220,255,.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .25s,background .15s,transform .05s linear}
+#cur.on{opacity:1}#cur.grab{background:rgba(255,192,74,.3);border-color:var(--o)}
+#tag{position:fixed;left:0;top:0;z-index:6;pointer-events:none;padding:5px 10px;font-size:12px;letter-spacing:.1em;background:rgba(4,20,30,.85);border:1px solid rgba(255,192,74,.6);border-radius:3px;opacity:0;transition:opacity .2s;white-space:nowrap}
+#start{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(6,30,44,.92),rgba(2,5,9,.98));text-align:center;padding:24px}
+#start h1{font-weight:700;font-size:clamp(30px,6vw,52px);line-height:1.05;letter-spacing:.32em;margin:0 0 6px;color:#fff;text-shadow:0 0 30px rgba(98,227,255,.7)}
+#start p{max-width:560px;margin:10px auto;color:rgba(200,240,255,.8)}
+#start .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+#go{font-size:15px;padding:14px 22px;border-color:var(--o);color:#ffd08a;box-shadow:0 0 24px rgba(255,176,74,.3)}
+#prog{height:3px;width:min(360px,70vw);margin:14px auto 0;background:rgba(98,227,255,.15);border-radius:2px;overflow:hidden;display:none}
+#prog i{display:block;height:100%;width:0;background:var(--c);transition:width .2s}
+#small{font-size:12px;color:rgba(158,240,255,.6);margin-top:12px}
+.legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;max-width:520px;margin:16px auto 0;text-align:left;font-size:13px;color:rgba(220,245,255,.85)}
+@media (max-width:600px){#hint{padding:0 12px;bottom:calc(8px + env(safe-area-inset-bottom));font-size:11px}#pip{bottom:calc(36px + env(safe-area-inset-bottom))}.legend{grid-template-columns:1fr}.b{padding:8px 10px;letter-spacing:.08em}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Ologramma 3D"></canvas>
+<div class="bar">
+ <button class="b" id="back" type="button" title="Torna a Jarvis">◂ JARVIS</button>
+ <div id="tt">MODALITÀ GESTI</div>
+ <button class="b" id="mic" type="button" aria-pressed="false" title="Comandi a voce">🎙 VOCE</button>
+ <button class="b" id="xb" type="button">💥 ESPLODI</button>
+</div>
+<div id="say" aria-live="polite"></div>
+<div id="hint">🤏 PIZZICA E RUOTA · 👐 ALLARGA LE MANI PER ESPLODERE · 🙌 AVVICINALE PER RICOMPORRE</div>
+<div id="pip"><video id="vid" playsinline muted></video><canvas id="sk"></canvas></div>
+<div id="cur"></div><div id="tag"></div>
+<div id="start">
+ <div>
+  <h1>JARVIS</h1>
+  <div style="letter-spacing:.4em;color:var(--o);font-size:13px">MODALITÀ GESTI</div>
+  <p id="what">Afferra, ruota ed esplodi l'ologramma con le mani.</p>
+  <div class="legend">
+   <div>🤏 Pizzica e muovi: ruoti</div><div>🤏🤏 Pizzica con due mani: zoom</div>
+   <div>👐 Allarga le mani: esplodi / entra</div><div>🙌 Avvicinale: ricomponi / torna su</div>
+   <div>✋ Palmo fermo: vista iniziale</div><div>🎙 «Esplodi», «ricomponi», «torna a Jarvis»</div>
+  </div>
+  <div class="row"><button class="b" id="go" type="button">▶ ATTIVA LA FOTOCAMERA</button><button class="b" id="nocam" type="button">USA DITO O MOUSE</button></div>
+  <div id="prog"><i></i></div>
+  <div id="small">La fotocamera resta nel tuo dispositivo: le immagini non vengono inviate da nessuna parte.</div>
+ </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {buildModel2} from './modello.js?v=1';
+
+const JURL='https://claude.ai/artifact/AjZY1aPfaFr22Q5jDrmXDm';
+const $=s=>document.querySelector(s),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- dati passati da Jarvis nel link (dopo il #, non arrivano mai al server) ---------- */
+const DEMO={k:'holo',nome:'Lampada da tavolo',desc:'Una lampada da scrivania, per provare i gesti.',spec:{riconoscibile:true,esplodibile:true,confidenza:.9,parti:[
+ {nome:'base',tipo:'cilindro',raggio:7,altezza:1.6,colore:'#2b2f36',pos:[0,0,0]},
+ {nome:'braccio inferiore',tipo:'tubo',punti:[[0,1,0],[1.5,8,0],[3,15,0]],raggio:.55,colore:'#c9ced6'},
+ {nome:'snodo',tipo:'ellissoide',raggi:[1.2,1.2,1.2],colore:'#ffb04a',pos:[3,15,0]},
+ {nome:'braccio superiore',tipo:'tubo',punti:[[3,15,0],[7,19,0],[11,21,0]],raggio:.5,colore:'#c9ced6'},
+ {nome:'paralume',tipo:'cono',raggio:4.5,altezza:6,colore:'#e8e2d4',pos:[12.5,19.5,0],rot:[3.14159,0,0]},
+ {nome:'lampadina',tipo:'ellissoide',raggi:[1.6,1.6,1.6],colore:'#fff3c4',pos:[12.5,17.2,0]}]}};
+async function readHash(){const h=location.hash.slice(1),p=new URLSearchParams(h),d=p.get('d'),j=p.get('j');
+ const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ try{if(d){const ds=new Blob([b64(d)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return JSON.parse(await new Response(ds).text())}
+  if(j)return JSON.parse(new TextDecoder().decode(b64(j)))}catch(e){console.warn('dati non leggibili',e)}return null}
+
+/* ---------- scena ---------- */
+const cv=$('#c'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:false,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(2,devicePixelRatio||1));R.setClearColor(0x03070b,1);
+const S=new THREE.Scene();S.fog=new THREE.FogExp2(0x03070b,.0035);
+const cam=new THREE.PerspectiveCamera(45,1,.1,4000);
+S.add(new THREE.HemisphereLight(0xdff8ff,0x1a2a36,1.2));const dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(40,60,50);S.add(dl);
+const root=new THREE.Group();S.add(root);
+const dotTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.35,'rgba(255,255,255,.8)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
+function label(t,col='#bff6ff',size=26){const c=document.createElement('canvas'),g=c.getContext('2d');g.font=`600 ${size}px Oxanium, sans-serif`;const w=Math.ceil(g.measureText(t).width)+24;c.width=w;c.height=size+18;g.font=`600 ${size}px Oxanium, sans-serif`;g.fillStyle='rgba(4,20,30,.75)';g.fillRect(0,0,w,c.height);g.strokeStyle=col;g.globalAlpha=.6;g.strokeRect(1,1,w-2,c.height-2);g.globalAlpha=1;g.fillStyle=col;g.textBaseline='middle';g.fillText(t,12,c.height/2+1);
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthTest:false}));sp.scale.set(w/9,c.height/9,1);sp.renderOrder=9;return sp}
+// anelli e polvere di fondo
+{const ring=(r,y,c,o)=>{const m=new THREE.Mesh(new THREE.RingGeometry(r,r+.5,128),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:o,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=y;S.add(m);return m};ring(44,-30,0x62e3ff,.35);ring(52,-30,0xffb04a,.18);
+ const a=[];for(let i=0;i<1500;i++){const r=140+Math.random()*500,t=Math.random()*6.28,p=Math.acos(2*Math.random()-1);a.push(r*Math.sin(p)*Math.cos(t),r*Math.cos(p)*.6,r*Math.sin(p)*Math.sin(t))}
+ S.add(new THREE.Points(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(a,3)),new THREE.PointsMaterial({size:1.6,map:dotTex,color:0x7fdcff,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending})))}
+
+/* ---------- stato della vista: rotazione, zoom, esplosione ---------- */
+const V={yaw:0,pitch:.12,vy:.003,vp:0,zoom:1,zt:1,auto:true,ex:0,et:0};
+let MODE='holo',DATA=null,tick=()=>{},explodeFn=null,drillFn=null,homeFn=null;
+function say(t){const e=$('#say');e.textContent=t;e.classList.add('on');clearTimeout(say.t);say.t=setTimeout(()=>e.classList.remove('on'),3200);try{if(speechSynthesis&&VOICE.on){const u=new SpeechSynthesisUtterance(t);u.lang='it-IT';u.rate=1.02;speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){}}
+
+/* ---------- ologramma: modello a parti + nuvola di punti sulla superficie ---------- */
+function buildHolo(d){MODE='holo';$('#tt').textContent='OLOGRAMMA · '+String(d.nome||'oggetto').toUpperCase();
+ const mod=buildModel2(d.spec||{});const parts=mod.userData.parts||mod.children;parts.forEach(m=>m.scale&&m.scale.setScalar(m.userData.s||1));
+ const bb=new THREE.Box3().setFromObject(mod),sz=bb.getSize(new THREE.Vector3()),k=60/(Math.max(sz.x,sz.y,sz.z)||1),ctr=bb.getCenter(new THREE.Vector3());
+ const inner=new THREE.Group();inner.add(mod);mod.position.sub(ctr);inner.scale.setScalar(k);root.add(inner);
+ // punti campionati sui triangoli (proporzionali all'area), colore del pezzo schiarito
+ const pos=[],col=[],tri=new THREE.Triangle(),pa=new THREE.Vector3(),pb=new THREE.Vector3(),pc=new THREE.Vector3(),q=new THREE.Vector3();mod.updateMatrixWorld(true);inner.updateMatrixWorld(true);
+ const meshes=[];mod.traverse(o=>{if(o.isMesh)meshes.push(o)});let area=0;const T=[];
+ meshes.forEach(m=>{const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry,P=g.attributes.position,c=new THREE.Color(m.material.color||0x62e3ff).lerp(new THREE.Color(0x9ef0ff),.35);for(let i=0;i<P.count;i+=3){pa.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld);pb.fromBufferAttribute(P,i+1).applyMatrix4(m.matrixWorld);pc.fromBufferAttribute(P,i+2).applyMatrix4(m.matrixWorld);tri.set(pa,pb,pc);const a=tri.getArea();if(a>0){area+=a;T.push([pa.clone(),pb.clone(),pc.clone(),a,c,m])}}});
+ const N=Math.min(26000,9000+T.length*4),pm=new Map();
+ for(const t of T){const n=Math.max(0,Math.round(N*t[3]/area+(Math.random()<(N*t[3]/area%1)?1:0)));for(let i=0;i<n;i++){let u=Math.random(),v=Math.random();if(u+v>1){u=1-u;v=1-v}q.copy(t[0]).multiplyScalar(1-u-v).addScaledVector(t[1],u).addScaledVector(t[2],v);inner.worldToLocal(q);const j=(Math.random()-.5)*.25/k;pos.push(q.x+j,q.y+j,q.z+j);col.push(t[4].r,t[4].g,t[4].b);(pm.get(t[5])||pm.set(t[5],[]).get(t[5])).push(pos.length/3-1)}}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ const pts=new THREE.Points(geo,new THREE.PointsMaterial({size:.9/k,map:dotTex,vertexColors:true,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending}));inner.add(pts);
+ const base=Float32Array.from(pos);
+ // esplosione: ogni pezzo si allontana dal centro lungo la sua direzione, con il suo nome
+ const one=new THREE.Vector3(1,1,1),cs=parts.map(m=>{m.geometry.computeBoundingBox();return m.geometry.boundingBox.getCenter(new THREE.Vector3()).applyMatrix4(new THREE.Matrix4().compose(m.position,m.quaternion,one))});
+ const C0=cs.reduce((a,c)=>a.add(c),new THREE.Vector3()).multiplyScalar(1/Math.max(1,cs.length)),big=new THREE.Box3().setFromPoints(cs).getSize(new THREE.Vector3()).length()||1,D=24/k;
+ const can=!!(d.spec&&(d.spec.esplodibile===true||d.spec.esplodibile==='true')&&parts.length>=2);
+ parts.forEach((m,i)=>{let dir=cs[i].clone().sub(C0);if(dir.length()<big*.12){const a=i*2.39996;dir.set(Math.cos(a),.7*(i%2?1:-1),Math.sin(a))}dir.normalize();m.userData.home=m.position.clone();m.userData.off=dir.multiplyScalar(D*(1+.12*(i%3)));
+  const nm=String(m.userData.nome||'').trim();if(nm){const lb=label(nm.length>22?nm.slice(0,21)+'…':nm,i%4?'#bff6ff':'#ffd08a',22);lb.material.opacity=0;root.add(lb);m.userData.lb=lb}});
+ const wp=new THREE.Vector3();
+ tick=t=>{const e=V.ex,q2=e<.5?2*e*e:1-Math.pow(-2*e+2,2)/2;
+  parts.forEach((m,i)=>{m.position.copy(m.userData.home).addScaledVector(m.userData.off,q2);const lb=m.userData.lb;if(lb){wp.copy(cs[i]).add(m.userData.off.clone().multiplyScalar(q2));wp.sub(ctr);wp.multiplyScalar(1);mod.localToWorld(wp.copy(cs[i]).addScaledVector(m.userData.off,q2));root.worldToLocal(wp);lb.position.copy(wp).add(new THREE.Vector3(0,5,0));lb.material.opacity=Math.max(0,(q2-.5)/.5)*.95;lb.visible=lb.material.opacity>.01}});
+  const a=geo.attributes.position.array;pm.forEach((idx,m)=>{const o=m.userData.off;if(!o)return;for(const j of idx){a[j*3]=base[j*3]+o.x*q2;a[j*3+1]=base[j*3+1]+o.y*q2;a[j*3+2]=base[j*3+2]+o.z*q2}});geo.attributes.position.needsUpdate=true;
+  pts.material.opacity=.55+.2*Math.sin(t*2.2);mod.visible=true};
+ explodeFn=on=>{if(!can){say('Questo oggetto preferisco non smontarlo: non sono sicuro di com\'è fatto dentro.');return}if(on===(V.et===1))return;V.et=on?1:0;whoosh(on);if(on)say('Vista esplosa: '+[...new Set(parts.map(m=>m.userData.nome).filter(Boolean))].slice(0,6).join(', ')+'.');else say('Ricomposto.')};
+ drillFn=()=>explodeFn(true);homeFn=()=>explodeFn(false);$('#xb').style.display=can?'':'none';
+ $('#what').textContent=`Afferra, ruota ed esplodi «${d.nome||'l\'oggetto'}» con le mani.`}
+
+/* ---------- galassia: nuclei, elementi e fasci di legami ---------- */
+function buildGal(d){MODE='gal';$('#tt').textContent='GALASSIA DEI CONCETTI';$('#xb').textContent='◎ ENTRA';
+ const C=(d.c||[]).slice(0,24),n=C.length||1,RAD=Math.max(55,22*Math.sqrt(n)),P=[],cols=[0x62e3ff,0xffb04a,0x9b7bff,0x5fe39a,0xff6f9b,0xfff07a,0x4aa8ff,0xff9a5a];
+ const sys=[];C.forEach((c,i)=>{const y=1-(i+.5)/n*2,r=Math.sqrt(1-y*y),t=i*2.39996,p=new THREE.Vector3(Math.cos(t)*r*RAD,y*RAD*.55,Math.sin(t)*r*RAD);P.push(p);
+  const g=new THREE.Group();g.position.copy(p);root.add(g);const col=cols[i%cols.length],sz=3+Math.min(5,Math.sqrt((c.e||[]).length));
+  const core=new THREE.Mesh(new THREE.SphereGeometry(sz,24,16),new THREE.MeshBasicMaterial({color:col}));g.add(core);
+  const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:col,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));halo.scale.setScalar(sz*6);g.add(halo);
+  const lb=label(c.n||'nucleo','#ffffff',26);lb.position.set(0,sz+5,0);g.add(lb);
+  const orb=new THREE.Group();g.add(orb);const E=(c.e||[]).slice(0,16),els=[];E.forEach((t,j)=>{const a=j/E.length*6.283,rr=sz*2.2+3+(j%3)*2.2,m=new THREE.Mesh(new THREE.SphereGeometry(.9,10,8),new THREE.MeshBasicMaterial({color:0xbff6ff}));m.position.set(Math.cos(a)*rr,((j%5)-2)*.9,Math.sin(a)*rr);orb.add(m);const l2=label(String(t).slice(0,34),'#bff6ff',20);l2.scale.multiplyScalar(.55);l2.position.copy(m.position).add(new THREE.Vector3(0,2.2,0));l2.material.opacity=0;orb.add(l2);els.push(l2)});
+  sys.push({g,orb,els,c,core,sz,col})});
+ // fasci tra nuclei: più fili per i legami più forti
+ const bands=[[],[],[]];(d.l||[]).forEach(([a,b,w])=>{const A=P[a],B=P[b];if(!A||!B)return;const mid=A.clone().add(B).multiplyScalar(.5),out=mid.clone().multiplyScalar(.18),perp=new THREE.Vector3().crossVectors(B.clone().sub(A),new THREE.Vector3(0,1,0)).normalize(),ns=2+Math.round(w*6),sp=2+w*4;
+  for(let s=0;s<ns;s++){const off=(s/(ns-1||1)-.5)*sp,ctl=mid.clone().add(out).addScaledVector(perp,off),cv2=new THREE.QuadraticBezierCurve3(A,ctl,B),pp=cv2.getPoints(28),bd=bands[w>.66?2:w>.4?1:0];for(let q=0;q<pp.length-1;q++)bd.push(pp[q].x,pp[q].y,pp[q].z,pp[q+1].x,pp[q+1].y,pp[q+1].z)}});
+ bands.forEach((B,bi)=>{if(B.length)root.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(B,3)),new THREE.LineBasicMaterial({color:bi===2?0xffc870:bi===1?0xffb04a:0xc98a3a,transparent:true,opacity:[.22,.38,.6][bi],blending:THREE.AdditiveBlending,depthWrite:false})))});
+ let focus=null;const ft=new THREE.Vector3();
+ tick=t=>{sys.forEach((s,i)=>{s.orb.rotation.y=t*(.15+.03*(i%4));const on=s===focus;s.els.forEach(l=>{l.material.opacity+=((on?.95:0)-l.material.opacity)*.1;l.visible=l.material.opacity>.02});s.core.scale.setScalar(1+(s===hover?.25+.08*Math.sin(t*6):0))})};
+ const nearest=()=>{let b=null,bd=1e9;const v=new THREE.Vector3();sys.forEach(s=>{s.g.getWorldPosition(v);v.project(cam);const dd=Math.hypot(v.x-(CUR.on?CUR.nx:0),v.y-(CUR.on?CUR.ny:0));if(v.z<1&&dd<bd){bd=dd;b=s}});return b};
+ let hover=null;galHover=()=>{hover=CUR.on?nearest():null;const tg=$('#tag');if(hover&&CUR.on){tg.textContent='◉ '+hover.c.n;tg.style.transform=`translate(${CUR.x+26}px,${CUR.y-30}px)`;tg.style.opacity=1}else tg.style.opacity=0};
+ drillFn=()=>{const s=hover||nearest();if(!s)return;focus=s;V.auto=false;s.g.getWorldPosition(ft);V.target=root.worldToLocal(ft.clone());V.zt=2.6;whoosh(true);say(s.c.n+': '+(s.c.e||[]).slice(0,4).join(', ')+((s.c.e||[]).length>4?'…':''))};
+ homeFn=()=>{focus=null;V.target=null;V.zt=1;V.auto=true;whoosh(false);say('Vista d\'insieme.')};
+ explodeFn=on=>on?drillFn():homeFn();
+ $('#what').textContent='Esplora la tua galassia dei concetti con le mani: allarga le mani per entrare in un nucleo, avvicinale per tornare su.'}
+let galHover=()=>{};
+
+/* ---------- suoni ---------- */
+let AC=null;const au=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
+function tone(f,d,type='sine',v=.08,f2){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}
+const whoosh=on=>{tone(on?180:900,.5,'sawtooth',.03,on?1400:160);tone(on?660:440,.25,'sine',.06,on?990:330)};
+const tick1=()=>tone(1600,.05,'sine',.04);
+
+/* ---------- cursore e interazione (mano, dito o mouse) ---------- */
+const CUR={on:false,x:0,y:0,nx:0,ny:0,grab:false};
+function setCur(x,y,on,grab){CUR.on=on;CUR.x=x;CUR.y=y;CUR.nx=x/innerWidth*2-1;CUR.ny=-(y/innerHeight*2-1);CUR.grab=grab;const c=$('#cur');c.classList.toggle('on',on);c.classList.toggle('grab',!!grab);c.style.transform=`translate(${x}px,${y}px)`}
+function rotateBy(dx,dy){V.vy=dx*4;V.vp=dy*3;V.auto=false;V.yaw+=dx*4;V.pitch=clamp(V.pitch+dy*3,-1.2,1.2)}
+// mouse e touch come alternativa
+{let drag=null,pinch0=0;cv.addEventListener('pointerdown',e=>{au();drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener('pointermove',e=>{if(!HAND.active&&e.pointerType==='mouse')setCur(e.clientX,e.clientY,true,!!drag);if(drag){rotateBy((e.clientX-drag.x)/innerWidth,(e.clientY-drag.y)/innerHeight);drag={x:e.clientX,y:e.clientY}}});
+ cv.addEventListener('pointerup',()=>{drag=null});cv.addEventListener('wheel',e=>{V.zt=clamp(V.zt*(e.deltaY>0?.9:1.1),.4,4)},{passive:true});
+ cv.addEventListener('dblclick',()=>explodeFn&&explodeFn(V.et!==1))}
+$('#xb').onclick=()=>{au();if(MODE==='gal'){(V.target?homeFn:drillFn)();$('#xb').textContent=V.target?'◎ TORNA SU':'◎ ENTRA'}else explodeFn&&explodeFn(V.et!==1)};
+$('#back').onclick=goBack;
+function goBack(){say('Torno a Jarvis.');try{HAND.stop()}catch(e){}setTimeout(()=>{try{window.close()}catch(e){}setTimeout(()=>{location.href=JURL},350)},400)}
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='e')explodeFn&&explodeFn(true);if(k==='c')(MODE==='gal'?homeFn:()=>explodeFn&&explodeFn(false))();if(k==='escape')goBack()});
+
+/* ---------- riconoscimento della mano: MediaPipe del sito (Aura/Starblade), filtro One Euro ---------- */
+const VENDORS=[new URL('../aura/vendor/mediapipe',location.href).href,'https://frankmaso.github.io/aura/vendor/mediapipe','https://frankmaso.github.io/starblade/vendor/mediapipe'];
+{const f=window.fetch.bind(window);window.fetch=(u,o)=>{try{if(new URL(u instanceof Request?u.url:String(u),location.href).hostname==='odml.pa.googleapis.com')return Promise.resolve(new Response(null,{status:204}))}catch(e){}return f(u,o)}}
+class OneEuro{constructor(mc=1.4,b=.04){this.mc=mc;this.b=b;this.x=null}f(x,t){if(this.x==null){this.x=x;this.dx=0;this.t=t;return x}const dt=Math.max(1e-3,t-this.t);this.t=t;const a=c=>{const r=2*Math.PI*c*dt;return r/(r+1)};const dx=(x-this.x)/dt;this.dx+=a(1)*(dx-this.dx);this.x+=a(this.mc+this.b*Math.abs(this.dx))*(x-this.x);return this.x}reset(){this.x=null}}
+const HAND={active:false,lm:null,stream:null,fx:new OneEuro(),fy:new OneEuro(),
+ stop(){this.active=false;try{this.stream.getTracks().forEach(t=>t.stop())}catch(e){}}};
+async function startHand(){const pr=$('#prog'),bar=pr.firstElementChild;pr.style.display='block';const ui=(p,txt)=>{bar.style.width=p+'%';if(txt)$('#small').textContent=txt};
+ ui(5,'Avvio la fotocamera…');const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});const v=$('#vid');v.srcObject=st;await v.play();HAND.stream=st;
+ ui(15,'Carico il riconoscimento della mano…');let vision=null,base=null;for(const b of VENDORS){try{vision=await import(b+'/vision_bundle.mjs');base=b;break}catch(e){}}
+ if(!vision){base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';vision=await import(base+'/vision_bundle.mjs')}
+ const files=await vision.FilesetResolver.forVisionTasks(base+'/wasm');ui(30,'Scarico il modello della mano (circa 8 MB, solo la prima volta)…');
+ const model='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';let buf=null;
+ for(const u of [base+'/hand_landmarker.task',...VENDORS.map(x=>x+'/hand_landmarker.task'),model]){try{const r=await fetch(u);if(!r.ok)continue;const a=new Uint8Array(await r.arrayBuffer());if(a.length>100000){buf=a;break}}catch(e){}}
+ if(!buf)throw new Error('modello');ui(90,'Preparo il tracciamento…');
+ const opts=d=>({baseOptions:{modelAssetBuffer:buf,delegate:d},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.55,minHandPresenceConfidence:.5,minTrackingConfidence:.5});
+ try{HAND.lm=await vision.HandLandmarker.createFromOptions(files,opts('GPU'))}catch(e){HAND.lm=await vision.HandLandmarker.createFromOptions(files,opts('CPU'))}
+ HAND.active=true;$('#pip').style.display='block';ui(100)}
+const dd=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function handInfo(lm){const w=lm[0],sz=dd(w,lm[9])||1e-3;let ext=0;for(const[t,p]of[[8,6],[12,10],[16,14],[20,18]])if(dd(lm[t],w)>dd(lm[p],w)*1.12)ext++;
+ const pinch=dd(lm[4],lm[8])/sz<.36,open=ext>=4&&dd(lm[4],lm[8])/sz>.55;const cx=1-(lm[4].x+lm[8].x)/2,cy=(lm[4].y+lm[8].y)/2,ix=1-lm[8].x,iy=lm[8].y,pc={x:1-lm[9].x,y:lm[9].y};return{pinch,open,ext,cx,cy,ix,iy,pc,sz}}
+const G={grab:null,spread:[],last:0,z0:0,openT:0,tap:null};
+let lastTs=-1;
+function handStep(now){if(!HAND.active||!HAND.lm)return;const v=$('#vid');if(v.readyState<2||v.currentTime===lastTs)return;lastTs=v.currentTime;let r;try{r=HAND.lm.detectForVideo(v,now)}catch(e){return}
+ drawSkel(r.landmarks||[]);const H=(r.landmarks||[]).map(handInfo),t=now/1000,gain=1.35,map=(x,y)=>[clamp(.5+(x-.5)*gain,0,1)*innerWidth,clamp(.5+(y-.5)*gain,0,1)*innerHeight];
+ if(!H.length){HAND.fx.reset();HAND.fy.reset();G.grab=null;G.spread=[];setCur(CUR.x,CUR.y,false,false);galHover();return}
+ if(H.length===2){const[a,b]=H;
+  if(a.pinch&&b.pinch){const d=Math.hypot(a.cx-b.cx,a.cy-b.cy);if(!G.z0){G.z0=d;G.zs=V.zt}V.zt=clamp(G.zs*d/G.z0,.4,4);G.spread=[]}else G.z0=0;
+  if(a.open&&b.open){const d=Math.hypot(a.pc.x-b.pc.x,a.pc.y-b.pc.y);G.spread.push([t,d]);G.spread=G.spread.filter(x=>t-x[0]<.9);const ch=G.spread[G.spread.length-1][1]-G.spread[0][1];
+   if(Math.abs(ch)>.15&&t-G.last>1.2){G.last=t;G.spread=[];if(ch>0){explodeFn&&explodeFn(true);if(MODE==='gal')$('#xb').textContent='◎ TORNA SU'}else{if(MODE==='gal'){homeFn();$('#xb').textContent='◎ ENTRA'}else explodeFn&&explodeFn(false)}}}else G.spread=[];
+  const m=map((a.cx+b.cx)/2,(a.cy+b.cy)/2);setCur(m[0],m[1],true,a.pinch&&b.pinch);G.grab=null;return}
+ const h=H[0];G.z0=0;G.spread=[];const raw=h.pinch?[h.cx,h.cy]:[h.ix,h.iy],x=HAND.fx.f(raw[0],t),y=HAND.fy.f(raw[1],t),[sx,sy]=map(x,y);setCur(sx,sy,true,h.pinch);galHover();
+ if(h.pinch){if(!G.grab){G.grab={x,y,t};tick1()}else{rotateBy(x-G.grab.x,y-G.grab.y);G.grab.x=x;G.grab.y=y}}
+ else{if(G.grab&&t-G.grab.t<.3&&MODE==='gal'){drillFn();$('#xb').textContent='◎ TORNA SU'}G.grab=null}
+ if(h.open&&!h.pinch){if(!G.openT)G.openT=t;if(t-G.openT>1.4&&t-G.last>1.5){G.last=t;G.openT=0;V.yaw=0;V.pitch=.12;V.zt=1;V.auto=true;if(MODE==='gal'&&V.target){homeFn();$('#xb').textContent='◎ ENTRA'}say('Vista iniziale.')}}else G.openT=0}
+const sk=$('#sk'),sg=sk.getContext('2d'),HC=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function drawSkel(L){sk.width=sk.clientWidth;sk.height=sk.clientHeight;sg.clearRect(0,0,sk.width,sk.height);sg.strokeStyle='#62e3ff';sg.lineWidth=2;sg.fillStyle='#ffc04a';
+ L.forEach(lm=>{HC.forEach(([a,b])=>{sg.beginPath();sg.moveTo(lm[a].x*sk.width,lm[a].y*sk.height);sg.lineTo(lm[b].x*sk.width,lm[b].y*sk.height);sg.stroke()});[4,8].forEach(i=>{sg.beginPath();sg.arc(lm[i].x*sk.width,lm[i].y*sk.height,3,0,7);sg.fill()})})}
+
+/* ---------- comandi a voce (riconoscimento vocale del browser) ---------- */
+const VOICE={on:false,r:null};
+$('#mic').onclick=()=>{au();const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){say('Questo browser non riconosce la voce: usa i gesti o i pulsanti.');return}
+ if(VOICE.on){VOICE.on=false;try{VOICE.r.stop()}catch(e){}$('#mic').classList.remove('on');$('#mic').setAttribute('aria-pressed','false');return}
+ const r=new SR();r.lang='it-IT';r.continuous=true;r.interimResults=false;r.onresult=e=>{const t=e.results[e.results.length-1][0].transcript.toLowerCase();voiceCmd(t)};r.onend=()=>{if(VOICE.on)try{r.start()}catch(e){}};
+ VOICE.r=r;VOICE.on=true;try{r.start()}catch(e){}$('#mic').classList.add('on');$('#mic').setAttribute('aria-pressed','true');say('Ti ascolto.')};
+function voiceCmd(t){if(/(torna|ritorna|vai) (a|su) jarvis|^esci|chiudi tutto/.test(t))return goBack();
+ if(/esplod|scompon|smonta|apri|entra/.test(t)){explodeFn&&explodeFn(true);if(MODE==='gal')$('#xb').textContent='◎ TORNA SU';return}
+ if(/ricompon|rimonta|chiudi|torna su|esci dal nucleo|indietro/.test(t)){if(MODE==='gal'){homeFn();$('#xb').textContent='◎ ENTRA'}else explodeFn&&explodeFn(false);return}
+ if(/ferma|stop/.test(t)){V.auto=false;V.vy=0;say('Fermo.');return}if(/ruota|gira/.test(t)){V.auto=true;say('In rotazione.');return}
+ if(/avvicina|ingrandisc|zoom/.test(t)){V.zt=clamp(V.zt*1.4,.4,4);return}if(/allontana|rimpiccol/.test(t)){V.zt=clamp(V.zt/1.4,.4,4);return}
+ if(/centra|reset|iniziale/.test(t)){V.yaw=0;V.pitch=.12;V.zt=1;V.auto=true}}
+
+/* ---------- ciclo ---------- */
+function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+const tgt=new THREE.Vector3();
+R.setAnimationLoop(ms=>{const t=ms/1000;handStep(ms);
+ if(V.auto)V.yaw+=.0035;else if(!G.grab){V.yaw+=V.vy*.12;V.pitch=clamp(V.pitch+V.vp*.12,-1.2,1.2);V.vy*=.92;V.vp*=.9}
+ V.ex+=(V.et-V.ex)*.06;V.zoom+=(V.zt-V.zoom)*.08;root.rotation.set(V.pitch,V.yaw,0);
+ const base=MODE==='gal'?230:150,dist=base/V.zoom/Math.min(1,innerWidth/innerHeight*1.2)*Math.max(1,Math.sqrt(560/innerHeight));tgt.lerp(V.target?V.target.clone().applyEuler(root.rotation):new THREE.Vector3(),.08);
+ cam.position.set(tgt.x,tgt.y+dist*.12,tgt.z+dist);cam.lookAt(tgt);tick(t);R.render(S,cam)});
+
+/* ---------- avvio ---------- */
+DATA=(await readHash())||DEMO;
+try{DATA.k==='gal'?buildGal(DATA):buildHolo(DATA)}catch(e){console.error(e);buildHolo(DEMO)}
+if(DATA===DEMO)$('#what').textContent='Nessun oggetto ricevuto da Jarvis: ti mostro una lampada di prova. Afferrala, ruotala ed esplodila con le mani.';
+$('#go').onclick=async()=>{au();$('#go').disabled=true;try{await startHand();$('#start').style.display='none';say(MODE==='gal'?'Galassia pronta. Muovi la mano.':'Ologramma pronto. Pizzica per afferrarlo.')}catch(e){console.warn(e);$('#go').disabled=false;$('#small').textContent=e&&e.name==='NotAllowedError'?'Permesso della fotocamera negato: abilitalo nelle impostazioni del sito, oppure usa dito o mouse.':'Non riesco ad avviare la fotocamera o il riconoscimento della mano. Puoi usare dito o mouse.'}};
+$('#nocam').onclick=()=>{au();$('#start').style.display='none';$('#hint').textContent=matchMedia('(pointer:coarse)').matches?'TRASCINA PER RUOTARE · DOPPIO TOCCO O PULSANTE PER ESPLODERE':'TRASCINA PER RUOTARE · ROTELLA PER ZOOM · DOPPIO CLIC O TASTO E PER ESPLODERE'};
+</script>
+</body>
+</html>
