@@ -1,6 +1,19 @@
 # Impatto: backlog
 
-## Priorità 1: giocabilità con le mani (webcam)
+## Versione 1.1 · Allenamento con webcam
+
+In Cortile libero, attivare Allenamento guidato. Partire con le mani sui rispettivi lati.
+Attendere la posa indicata, eseguire un colpo e tornare in posizione. La serie valuta il
+gesto riconosciuto anche quando il bersaglio è già distrutto. I gesti incerti vengono
+scartati. Il conteggio degli altri colpi riguarda solo le tecniche riconosciute fuori sequenza.
+
+Eseguire `node tests/gesti.mjs` dalla cartella impatto per le prove sintetiche.
+Prima dello sparring, provare 20 ripetizioni per tecnica e lato con webcam reali,
+contando separatamente colpi corretti, scambiati, ignorati e doppi. Verificare anche
+guardia, mani incrociate, occlusioni e rientro. Poi introdurre bersagli a diverse altezze,
+parate a tempo e contrattacchi su un avversario con attacchi anticipati da segnali visivi.
+
+## Analisi storica precedente alla versione 1.1
 
 **Problema segnalato (20/12/2026):** con il mouse il gioco è preciso e veloce. Con le mani si perdono i movimenti, i colpi si confondono tra loro e la mano destra viene scambiata con la sinistra.
 
@@ -13,7 +26,7 @@
   - Idee: congelare la forma letta *prima* dello scatto (ultimi fotogrammi stabili); rendere più netta la distinzione tra pugno diretto e gancio, e tra fendente e palmo; per il taglio la soglia `nz < .4` in `main.js` va verificata.
 - **Latenza:** c'è un ritardo pending .08 s prima che il colpo agisca, più la latenza della webcam. Da misurare.
 
-### Da fare
+### Proposte originarie
 1. Aggiungere una modalità debug a schermo con: fps di webcam e riconoscimento, slot e etichetta di ciascuna mano, velocità `ss`/`fs` rispetto alle soglie, ultimo colpo riconosciuto e motivo per cui un colpo è stato scartato (cooldown, disarmato, salto).
 2. Registrare sessioni reali di landmark, cioè salvare i dati di MediaPipe in un JSON, e ripeterle offline per tarare le soglie senza webcam.
 3. Rendere stabile l'identità delle mani (handedness + isteresi).
@@ -22,5 +35,5 @@
 6. Valutare un aiuto alla mira, per esempio un bersaglio agganciato vicino al punto colpito.
 
 ## Altre note
-- Prima di ogni pubblicazione lanciare `versione.sh`, che evita la cache vecchia. La copia sul sito ha un importmap diverso, quindi il suo `index.html` va aggiornato a parte.
+- Prima di ogni pubblicazione lanciare `versione.sh`, che evita la cache vecchia. L’importmap usa Three.js 0.180.0 su jsDelivr.
 - Le mani in prima persona (`js/braccia.js`) sono a posto; da rivedere solo se cambia la classificazione delle forme.

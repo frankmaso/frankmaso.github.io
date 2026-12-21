@@ -2,8 +2,8 @@
 // Un pezzo è "statico" finché fa parte di una struttura appoggiata a terra; quando si stacca entra in un corpo rigido
 // (anche composto da più pezzi: un pezzo di muro, un albero tagliato) che cade, rimbalza e si rompe all'impatto.
 import * as THREE from 'three';
-import {RoundedBoxGeometry} from './RoundedBoxGeometry.js?v=202612201317';
-import {clamp,rand,V,mkCanvas,fbm2,noise2} from './util.js?v=202612201317';
+import {RoundedBoxGeometry} from './RoundedBoxGeometry.js?v=202612211412';
+import {clamp,rand,V,mkCanvas,fbm2,noise2} from './util.js?v=202612211412';
 
 /* ---------------- materiali ---------------- */
 export const MAT={
@@ -31,7 +31,7 @@ const TEX={
   legno:()=>noiseTex((u,v)=>{const g=Math.sin((u*14+fbm2(u*1.5,v*3,3)*2.2)*Math.PI);return(.8+g*.045+fbm2(u*6,v*40,2)*.1)*(.8+.2*edge(u,v,.04))}),
   bambu:()=>noiseTex((u,v)=>{const n=Math.abs(v-.5)>.46?.62:1;return(.86+Math.sin(u*120)*.04+fbm2(u*4,v*20,2)*.1)*n}),
   corteccia:()=>noiseTex((u,v)=>.6+fbm2(u*24,v*4,4)*.6-Math.abs(Math.sin(u*40+fbm2(u*3,v*3,2)*5))*.25),
-  foglie:()=>noiseTex((u,v)=>.8+fbm2(u*10,v*10,3)*.4),
+  foglie:()=>noiseTex((u,v)=>.7+fbm2(u*18,v*18,3)*.85+noise2(u*57,v*57)*.38),
   ceramica:()=>noiseTex((u,v)=>Math.abs(v-.3)<.05||Math.abs(v-.75)<.03?.35:.95),
   carta:()=>noiseTex((u,v)=>{const f=Math.min(Math.abs(u-.5),Math.abs(v-.33),Math.abs(v-.66));return f<.02||edge(u,v,.05)<.6?.45:.95+fbm2(u*20,v*20,2)*.08}),
   paglia:()=>noiseTex((u,v)=>.7+Math.sin(v*160+fbm2(u*3,v*3,2)*8)*.15+fbm2(u*30,v*4,2)*.2),
@@ -40,7 +40,11 @@ const TEX={
 
 /* ---------------- geometrie ---------------- */
 function jitter(geo,a,seed){const p=geo.attributes.position,v=V();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(1+noise2(v.x*3.1+seed,v.z*3.3+v.y*2.7)*a);p.setXYZ(i,v.x,v.y,v.z)}geo.computeVertexNormals();return geo}
-const GEO={box:()=>new RoundedBoxGeometry(1,1,1,2,.07),cyl:()=>new THREE.CylinderGeometry(.5,.5,1,14,1),cone:()=>new THREE.CylinderGeometry(.12,.5,1,8,1),
+const turned=profile=>()=>new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),32);
+const GEO={
+  vase:turned([[0,-.5],[.31,-.5],[.32,-.44],[.45,-.18],[.5,.1],[.48,.24],[.4,.36],[.21,.48],[.21,.5],[0,.5]]),
+  neck:turned([[.4,-.5],[.34,-.16],[.35,.24],[.49,.33],[.5,.47],[.46,.5],[.3,.5],[.27,.3],[.26,-.46],[0,-.46]]),
+  box:()=>new RoundedBoxGeometry(1,1,1,2,.07),cyl:()=>new THREE.CylinderGeometry(.5,.5,1,14,1),cone:()=>new THREE.CylinderGeometry(.12,.5,1,8,1),
   leaf:()=>jitter(new THREE.IcosahedronGeometry(.5,1),.28,3),chip:()=>jitter(new THREE.DodecahedronGeometry(.5,0),.3,7),ball:()=>new THREE.SphereGeometry(.5,16,10)};
 const ROUND={leaf:1,chip:1,ball:1};
 
@@ -55,8 +59,10 @@ export class Fisica{
   geo(k){return this.geos[k]||(this.geos[k]=GEO[k]())}
   mat(k){if(this.mats[k])return this.mats[k];const M=MAT[k];
     const m=new THREE.MeshStandardMaterial({map:TEX[k](),roughness:M.rough,metalness:k==='ferro'?.6:0});
+    const relief={mattone:.013,pietra:.022,intonaco:.006,legno:.009,corteccia:.025,paglia:.012};
+    if(relief[k]){m.bumpMap=m.map;m.bumpScale=relief[k]}
     if(k==='carta'){m.emissive=new THREE.Color(1,.72,.4);m.emissiveIntensity=.25;m.emissiveMap=m.map}
-    if(k==='foglie'){m.emissive=new THREE.Color(.25,.12,.14);m.emissiveIntensity=.6}
+    if(k==='foglie'){m.alphaMap=m.map;m.alphaTest=.44;m.side=THREE.DoubleSide;m.emissive=new THREE.Color(.25,.12,.14);m.emissiveIntensity=.6}
     return this.mats[k]=m}
   bucket(g,mk){const key=g+'|'+mk;let b=this.bk.get(key);if(b)return b;
     const cap=g==='chip'?1800:mk==='mattone'||mk==='intonaco'||mk==='pietra'?2200:900;
@@ -69,7 +75,7 @@ export class Fisica{
   // aggiunge un pezzo statico (o libero se o.loose)
   add(g,mk,pos,q,size,o={}){const b=this.bucket(g,mk),i=this.alloc(b);if(i<0)return null;
     const p={b,i,g,mk,M:MAT[mk],s:size.clone(),pos:pos.clone(),q:q?q.clone():new THREE.Quaternion(),body:null,alive:true,nb:[],anchor:o.anchor,tag:o.tag||null,col:new THREE.Color(o.col??0xffffff),
-      r:size.length()/2,m:size.x*size.y*size.z*MAT[mk].dens*(g==='cyl'?.78:ROUND[g]?.52:1),own:o.own||null};
+      r:size.length()/2,m:size.x*size.y*size.z*MAT[mk].dens*(['cyl','vase','neck'].includes(g)?.78:ROUND[g]?.52:1),own:o.own||null};
     b.im.setColorAt(i,p.col);b.im.instanceColor.needsUpdate=true;
     if(o.loose){p.loose=true;this.makeBody([p],o.v||V(),o.w||V())}else{this.statics.add(p);this.gAdd(p);this.total++;this.maxR=Math.max(this.maxR,p.r);this.draw(p)}
     return p}

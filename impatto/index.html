@@ -107,14 +107,21 @@ input[type=range]{accent-color:var(--acc);width:120px}
 #side button{font-size:15px;min-height:40px;padding:6px 12px}
 #side.on~.hud #scorew{display:none}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#coach{position:fixed;left:50%;bottom:8%;transform:translateX(-50%);z-index:5;pointer-events:none;
+  background:rgba(25,15,12,.9);border:1px solid var(--acc);border-radius:12px;padding:10px 16px;
+  max-width:48vw;text-align:center;color:#fff;font-size:15px}
+#coach b{display:block;color:var(--acc);font-size:19px;margin-bottom:4px}
+#drill[hidden]{display:none}
 </style>
-<script type="importmap">{"imports":{"three":"../aura/vendor/three/build/three.module.js","three/addons/":"../aura/vendor/three/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
 <body>
 <canvas id="c" aria-label="Scena di gioco 3D"></canvas>
 <video id="vid" playsinline muted></video>
 <div id="guardV"></div>
-<div id="side"><button id="resetBtn" type="button">Ricostruisci il cortile</button><button id="foeBtn" type="button">Chiama un avversario</button><button id="infBtn" type="button" aria-pressed="true">Energia infinita: sì</button></div>
+<div id="side"><button id="resetBtn" type="button">Ricostruisci il cortile</button><button id="foeBtn" type="button">Chiama un avversario</button><button id="infBtn" type="button" aria-pressed="true">Energia infinita: sì</button>
+<button type="button" id="drill" aria-pressed="false" hidden>Allenamento guidato</button></div>
+<div id="coach" hidden aria-live="polite"></div>
 <div class="hud" id="hud">
   <div class="bars">
     <div class="bar" id="hpbar"><span>Vita <em id="hpt">100</em></span><i><b id="hpb"></b></i></div>
@@ -147,7 +154,7 @@ input[type=range]{accent-color:var(--acc);width:120px}
     <label>Sensibilità <input type="range" id="sens" min="0.7" max="1.5" step="0.05" value="1"></label>
     <button id="recal" type="button" style="min-height:34px;padding:4px 12px;font-size:14px">Ricalibra le mani</button>
   </div>
-  <p class="note">Mettiti a circa un metro e mezzo dalla webcam, con buona luce. I colpi contano se sono veloci: scatta e ritrai, come in palestra.<br>Se hai già calibrato le mani in Aura, la calibrazione viene riusata.</p>
+  <p class="note">Mettiti a circa un metro e mezzo dalla webcam, con buona luce. Aspetta la scritta Pugno, Palmo o Taglio. Scatta lungo un solo asse e torna in posizione.<br>Per il fendente mostra il bordo della mano. Per la guardia tieni due pugni alti e vicini.</p>
 </div></div>
 <div class="screen" id="menu"><div class="card">
   <h1 style="font-size:clamp(48px,8vw,86px)">IMPATTO</h1>
@@ -169,6 +176,6 @@ input[type=range]{accent-color:var(--acc);width:120px}
   <div class="row"><button class="big main dwell" id="resumeBtn" type="button">Riprendi</button><button class="big dwell" id="pmenuBtn" type="button">Menu</button></div></div></div>
 <div class="screen" id="over"><div class="card"><h2 id="otitle">Vittoria</h2><div class="stats" id="ostats"></div><p id="obest" class="note"></p>
   <div class="row"><button class="main dwell" id="bRetry" type="button">Riprova</button><button class="dwell" id="bMenu" type="button">Menu</button></div></div></div>
-<script type="module" src="js/main.js?v=202612201317"></script>
+<script type="module" src="js/main.js?v=202612211412"></script>
 </body>
 </html>

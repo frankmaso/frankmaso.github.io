@@ -1,8 +1,9 @@
+import {slot,assign,sample} from './gesti.js?v=202612211412';
 // Riconoscimento della mano (motore di Aura/Starblade: MediaPipe, calibrazione, controllo della webcam)
 // più un riconoscitore di COLPI basato sul movimento: pugno, palmo, fendente, montante, gancio, martello.
-import {clamp,lerp,$} from './util.js?v=202612201317';
-import {sfx} from './audio.js?v=202612201317';
-import {store} from './stato.js?v=202612201317';
+import {clamp,lerp,$} from './util.js?v=202612211412';
+import {sfx} from './audio.js?v=202612211412';
+import {store} from './stato.js?v=202612211412';
 
 // librerie MediaPipe: nella cartella del gioco, oppure quelle già pubblicate con Aura sullo stesso sito
 const VENDORS=[window.IMPATTO_VENDOR,new URL('vendor/mediapipe',location.href).href,new URL('../aura/vendor/mediapipe',location.href).href,'https://frankmaso.github.io/aura/vendor/mediapipe','https://frankmaso.github.io/starblade/vendor/mediapipe'].filter(Boolean);
@@ -18,7 +19,9 @@ const HC=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[
 function analyze(lm,wl,asp){
   const P=i=>[(1-lm[i].x)*asp,lm[i].y],dd=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
   const w=P(0);let ext=0;for(const [t,p] of [[8,6],[12,10],[16,14],[20,18]])if(dd(P(t),w)>dd(P(p),w)*1.1)ext++;
-  const size=(dd(w,P(9))+dd(P(5),P(17)))/2;
+  // Il lato più lungo del palmo risente meno della rotazione di taglio.
+  const length=dd(w,P(9)),width=dd(P(5),P(17));
+  const size=.8*Math.max(length,width)+.2*Math.min(length,width);
   let cx=0,cy=0;for(const i of [0,5,9,13,17]){cx+=1-lm[i].x;cy+=lm[i].y}cx/=5;cy/=5;
   const Q=wl?(i=>[wl[i].x,wl[i].y,wl[i].z]):(i=>[P(i)[0],P(i)[1],0]),d3=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2]),W=Q(0);
   // piegatura 3D per dito (punta-polso / nocca-polso): non dipende da come è girata la mano
@@ -63,65 +66,64 @@ export const Calib={active:false,step:0,n:0,S:[[],[],[]],done:null,
                                a pugno verso l'alto / il basso / di lato → montante / martello / gancio
    Due palmi insieme = doppio palmo · due martelli insieme = terremoto · due pugni vicini al viso = guardia */
 export const I={seen:false,n:0,hands:[],events:[],guard:false,gc:0,status:'—',last:-9,
-  slots:[{x:.3,hist:[],st:'none',pend:'none',pc:0,cd:0,armed:true,seen:-9,v:0},{x:.7,hist:[],st:'none',pend:'none',pc:0,cd:0,armed:true,seen:-9,v:0}],held:[]};
+  slots:[slot(0),slot(1)],held:[]};
 export const sens={v:store.get('sens',1)};
 // mappa la posizione nella webcam sullo schermo (con un po' di guadagno per arrivare ai bordi)
 export const toScreen=(cx,cy)=>{const k=1.2+sens.v*.15;return{x:clamp(.5+(cx-.5)*k,0,1),y:clamp(.5+(cy-.52)*k,0,1)}};
 function emit(ev,now){
   // palmo e martello aspettano un attimo l'altra mano: se arriva insieme diventano doppio palmo / terremoto
-  if(ev.t==='palmo'||ev.t==='martello'){const o=I.held.find(h=>h.ev.h!==ev.h&&h.ev.t===ev.t&&now-h.t<.2);
+  if(ev.t==='palmo'||ev.t==='martello'){const o=I.held.find(h=>h.ev.h!==ev.h&&h.ev.t===ev.t&&now-h.t<=.085);
     if(o){I.held.splice(I.held.indexOf(o),1);I.events.push({...ev,t:ev.t==='palmo'?'doppio':'terremoto',x:(ev.x+o.ev.x)/2,y:(ev.y+o.ev.y)/2,pow:Math.max(ev.pow,o.ev.pow)});return}
     I.held.push({ev,t:now});return}
   I.events.push(ev)}
-function flushHeld(now){for(let i=I.held.length-1;i>=0;i--)if(now-I.held[i].t>.12){I.events.push(I.held[i].ev);I.held.splice(i,1)}}
-function strikes(h,sl,k,now){
-  const H=sl.hist,lp=H[H.length-1];
-  // salto impossibile (il tracciamento ha scambiato le mani): si riparte da zero
-  if(lp&&(Math.hypot(h.cx*h.asp-lp.x,h.cy-lp.y)/h.size>3||Math.abs(Math.log(h.size/lp.s))>.5)){H.length=0;sl.armed=false}
-  H.push({t:now,x:h.cx*h.asp,y:h.cy,s:h.size,st:h.st});while(H.length&&now-H[0].t>.35)H.shift();
-  sl.cd=Math.max(0,sl.cd-(now-(sl.tPrev||now)));sl.tPrev=now;
-  // campione di riferimento ~0.1 s prima
-  let r=null;for(const e of H)if(now-e.t<=.14&&now-e.t>=.045){r=e;break}
-  if(!r){sl.v=0;return}
-  const dt=now-r.t,sz=(h.size+r.s)/2,vx=(h.cx*h.asp-r.x)/sz/dt,vy=(h.cy-r.y)/sz/dt,fwd=Math.log(h.size/r.s)/dt,sp=Math.hypot(vx,vy);
-  const TS=13/sens.v,TF=2.1/sens.v,ss=sp/TS,fs=fwd/TF;sl.v=Math.max(ss,fs);
-  if(!sl.armed){if(ss<.45&&fs<.45)sl.armed=true;return}
-  if(sl.cd>0||(ss<1&&fs<1))return;
-  // forma: la più frequente negli ultimi istanti (durante lo scatto il riconoscimento è meno preciso)
-  const cnt={fist:0,open:0,grip:0,mid:0};for(const e of H)if(now-e.t<.3)cnt[e.st]=(cnt[e.st]||0)+1;
-  const closed=cnt.fist+cnt.mid*.6>cnt.open+cnt.grip*.5,P=toScreen(h.cx,h.cy);
-  let t;const pow=clamp(Math.max(ss,fs),1,2.2);
-  if(fs>=1&&fs>=ss*.55)t=closed?'pugno':'palmo';
-  else if(closed){if(vy<0&&-vy>Math.abs(vx)*1.1)t='montante';else if(vy>0&&vy>Math.abs(vx)*1.1)t='martello';else t='gancio'}
-  else t='fendente';
-  sl.cd=.26;sl.armed=false;
-  emit({t,x:P.x,y:P.y,dx:vx/(sp||1),dy:vy/(sp||1),h:k,pow},now)}
-function processHands(res){
-  const lms=res.landmarks||[],wls=res.worldLandmarks||[],now=performance.now()/1000;
-  if(!lms.length){if(now-I.last>.35){I.seen=false;I.n=0;I.hands=[];I.guard=false;I.status='mano non vista'}flushHeld(now);return}
-  const asp=(video.videoWidth||640)/(video.videoHeight||480);
-  const hs=lms.map((lm,i)=>analyze(lm,wls[i],asp)).slice(0,2);
-  if(Calib.active){Calib.feed(hs);I.status='calibrazione';return}
-  for(const h of hs)h.st=handState(h);
-  hs.sort((a,b)=>a.cx-b.cx);
-  I.last=now;I.seen=true;I.n=hs.length;I.hands=hs;
-  const ass=hs.length===2?[0,1]:[Math.abs(hs[0].cx-I.slots[0].x)<Math.abs(hs[0].cx-I.slots[1].x)?0:1];
-  hs.forEach((h,k)=>{const sl=I.slots[ass[k]];if(now-sl.seen>.3)sl.hist.length=0;sl.x=h.cx;sl.seen=now;h.slot=ass[k];
-    if(h.st===sl.pend)sl.pc++;else{sl.pend=h.st;sl.pc=1}if(sl.pc>=2)sl.st=h.st;
-    strikes(h,sl,ass[k],now)});
+function flushHeld(now){for(let i=I.held.length-1;i>=0;i--)if(now-I.held[i].t>.085){I.events.push(I.held[i].ev);I.held.splice(i,1)}}
+export function resetMotion(){
+  I.slots=[slot(0),slot(1)];I.held.length=I.events.length=0;
+  I.guard=false;I.gc=0;I.hands=[];I.seen=false;I.n=0;chips([]);
+}
+function processHands(res,now=performance.now()/1000){
+  const lms=res.landmarks||[],wls=res.worldLandmarks||[];
   flushHeld(now);
-  // guardia: due pugni vicini, alti, quasi fermi
-  let g=false;if(hs.length===2){const [a,b]=hs,s=(a.size+b.size)/2,d=Math.hypot((a.cx-b.cx)*a.asp,a.cy-b.cy)/s;
-    g=d<3.2&&a.st!=='open'&&b.st!=='open'&&a.cy<.62&&b.cy<.62&&I.slots[0].v<.5&&I.slots[1].v<.5}
-  I.gc=g?I.gc+1:0;I.guard=I.gc>=3||(I.guard&&g);
+  const asp=(video.videoWidth||640)/(video.videoHeight||480);
+  const hs=lms.slice(0,2).map((lm,i)=>{
+    const h=analyze(lm,wls[i],asp);
+    const label=(res.handedness||res.handednesses)?.[i]?.[0];
+    h.label=label?.score>.8?label.categoryName:null;
+    h.st=handState(h);
+    return h;
+  }).filter(h=>h.size>.018 && Number.isFinite(h.cr));
+  if(Calib.active){Calib.feed(hs);I.status='calibrazione';return}
+  if(!hs.length){
+    I.guard=false;I.gc=0;
+    if(now-I.last>.1){I.seen=false;I.n=0;I.hands=[];I.status='Mano non vista';chips([])}
+    return;
+  }
+  I.last=now;I.seen=true;I.n=hs.length;
+  assign(hs,I.slots,now);
+  I.hands=hs.sort((a,b)=>a.slot-b.slot);
+  for(const h of hs){
+    const sl=I.slots[h.slot],ev=sample(h,sl,now,sens.v);
+    h.shape=sl.ready?sl.pose:h.st==='open'?(h.nz<.42?'taglio':'open'):'fist';
+    if(ev)emit({...ev,webcam:true,...toScreen(h.cx,h.cy)},now);
+    h.hint=now<sl.feedbackEnd?sl.feedback:sl.ready?
+      {fist:'Pugno',taglio:'Taglio',open:'Palmo'}[sl.pose]:
+      h.st==='mid'||h.st==='grip'?'Apri o chiudi':h.st==='open'&&h.nz>=.42&&h.nz<=.64?'Ruota la mano':'Stabilizza';
+  }
+  const [a,b]=hs;
+  const guard=b && a.cy<.62 && b.cy<.62 &&
+    Math.hypot((a.cx-b.cx)*asp,a.cy-b.cy)<1.6*(a.size+b.size) &&
+    hs.every(h=>h.st==='fist' && I.slots[h.slot].ready && I.slots[h.slot].v<.43);
+  I.gc=guard?(I.gc||now):0;
+  I.guard=!!guard && now-I.gc>=.065;
   chips(hs);
-  I.status=I.guard?'guardia':hs.map(h=>({fist:'pugno',open:'aperta',grip:'coppa',mid:'—'})[h.st]).join(' · ')}
+  I.status=I.guard?'Guardia':hs.map(h=>(h.slot?'D ':'S ')+h.hint).join(' · ');
+}
 
 /* etichette vicino alle mani */
 const hcEl=[$('#hc0'),$('#hc1')];let chipsOn=true;
 export function showChips(v){chipsOn=v;if(!v)hcEl.forEach(e=>e.style.display='none')}
 function chips(hs){hcEl.forEach((el,i)=>{const h=hs[i];if(!h||!chipsOn){el.style.display='none';return}
-    const t=I.guard?'Guardia':{fist:'Pugno',open:'Aperta',grip:'Coppa',mid:'—'}[h.st],P=toScreen(h.cx,h.cy);
+    const t=I.guard?'Guardia':h.hint,P=toScreen(h.x,h.y);
     el.style.display='block';el.textContent=t;el.className='hc '+(I.guard?'guardia':h.st);el.style.left=(P.x*innerWidth)+'px';el.style.top=(P.y*innerHeight)+'px'})}
 function drawPreview(res){
   const w=camc.width,h=camc.height;camg.save();camg.translate(w,0);camg.scale(-1,1);camg.drawImage(video,0,0,w,h);camg.restore();
@@ -151,12 +153,17 @@ export async function restartCam(){if(cam.restarting)return;cam.restarting=true;
   camOK=performance.now();cam.restarting=false}
 async function rebuildLandmarker(){if(!landMake||landRebuilding)return;landRebuilding=true;try{const l=await landMake();if(l){try{landmarker&&landmarker.close&&landmarker.close()}catch(e){/* già chiuso */}landmarker=l;lmTs=0}}catch(e){console.warn(e)}camErr=0;landRebuilding=false}
 export function detect(){
+  const now=performance.now()/1000;
+  flushHeld(now);
+  if(I.seen && now-I.last>.22)resetMotion();
   if(!landmarker||video.readyState<2)return;if(RVFC){if(camFrames===camSeen)return;camSeen=camFrames}else{if(video.currentTime===lastVT)return;lastVT=video.currentTime;camOK=performance.now()}
   let res=null;const ts=lmTs=Math.max(lmTs+1,performance.now());try{res=landmarker.detectForVideo(video,ts);camErr=0}catch(e){if(++camErr>30)rebuildLandmarker();return}
-  processHands(res);drawPreview(res)}
+  processHands(res,ts/1000);drawPreview(res)}
 export {processHands};
 async function loadModel(base,onProg){
-  for(const url of [base+'/hand_landmarker.task',...VENDORS.map(v=>v+'/hand_landmarker.task')]){try{const r=await fetch(url);if(!r.ok)continue;
+  const model='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+  const urls=VENDORS.includes(base)?[base+'/hand_landmarker.task',...VENDORS.map(v=>v+'/hand_landmarker.task'),model]:[model];
+  for(const url of new Set(urls)){try{const r=await fetch(url);if(!r.ok)continue;
       const total=+r.headers.get('content-length')||7800000,rd=r.body.getReader(),chunks=[];let got=0;
       for(;;){const {done,value}=await rd.read();if(done)break;chunks.push(value);got+=value.length;onProg(got,total)}
       const buf=new Uint8Array(got);let o=0;for(const c of chunks){buf.set(c,o);o+=c.length}if(got>100000)return buf}catch(e){/* provo il prossimo */}}
@@ -168,7 +175,10 @@ export async function startHand(ui){
   stream.getVideoTracks().forEach(t=>t.addEventListener('ended',()=>restartCam()));video.srcObject=stream;await video.play();camOK=performance.now();
   ui('Carico il riconoscimento della mano…',15);
   let vision=null,base=null;for(const v of VENDORS){try{vision=await import(v+'/vision_bundle.mjs');base=v;break}catch(e){/* provo la prossima */}}
-  if(!vision)throw new Error('librerie del riconoscimento non raggiungibili');
+  if(!vision){
+    base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22-rc.20250304';
+    vision=await import(base+'/vision_bundle.mjs');
+  }
   const files=await vision.FilesetResolver.forVisionTasks(base+'/wasm');
   ui('Scarico il modello della mano…',30);
   const buf=await loadModel(base,(got,total)=>ui(null,30+60*Math.min(1,got/total),`${(got/1048576).toFixed(1)} di ${(total/1048576).toFixed(1)} MB`));

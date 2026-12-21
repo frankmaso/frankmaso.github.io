@@ -1,6 +1,6 @@
 // L'ambiente: cielo al tramonto, cortile lastricato, sfondo, e i "costruttori" degli oggetti distruttibili
 import * as THREE from 'three';
-import {clamp,rand,pick,V,mkCanvas,fbm2,noise2} from './util.js?v=202612201317';
+import {clamp,rand,pick,V,mkCanvas,fbm2,noise2} from './util.js?v=202612211412';
 
 const Q=(ry=0,rx=0,rz=0)=>new THREE.Quaternion().setFromEuler(new THREE.Euler(rx,ry,rz,'YXZ'));
 const hsl=(h,s,l)=>new THREE.Color().setHSL(h,s,l);
@@ -29,7 +29,7 @@ function groundTex(){const S=512,c=mkCanvas(S,S),g=c.getContext('2d');g.fillStyl
   // lastre irregolari: celle con fughe scure
   const cells=[];for(let i=0;i<26;i++)cells.push([Math.random()*S,Math.random()*S,rand(.85,1.15)]);
   for(let y=0;y<S;y++)for(let x=0;x<S;x++){let d1=1e9,d2=1e9,ci=0;for(let k=0;k<cells.length;k++){for(const ox of[-S,0,S])for(const oy of[-S,0,S]){const dx=x-cells[k][0]-ox,dy=y-cells[k][1]-oy,d=dx*dx+dy*dy;if(d<d1){d2=d1;d1=d;ci=k}else if(d<d2)d2=d}}
-    const e=Math.sqrt(d2)-Math.sqrt(d1),n=fbm2(x*.03,y*.03,4),i=(y*S+x)*4,b=(e<3?.42:1)*(.78+n*.35)*cells[ci][2];
+    const e=Math.sqrt(d2)-Math.sqrt(d1),n=fbm2(x*.03,y*.03,4),i=(y*S+x)*4,b=(.43+.57*clamp((e-1+n*3)/5,0,1))*(.82+n*.39+rand(-.03,.03))*cells[ci][2];
     im.data[i]=150*b;im.data[i+1]=128*b;im.data[i+2]=108*b;im.data[i+3]=255}
   g.putImageData(im,0,0);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(36,36);t.anisotropy=8;return t}
 
@@ -37,20 +37,41 @@ export class Scena{
   constructor(scene){this.scene=scene;this.root=new THREE.Group();scene.add(this.root);
     this.sky=makeSky();this.root.add(this.sky.m);
     scene.fog=new THREE.FogExp2(0xd99a7a,.018);
-    this.hemi=new THREE.HemisphereLight(0xffd2b0,0x5a4038,1.05);this.root.add(this.hemi);
+    this.hemi=new THREE.HemisphereLight(0xdce9ff,0x926953,1.2);this.root.add(this.hemi);
     const sun=new THREE.DirectionalLight(0xffc89a,2.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
     const sc=sun.shadow.camera;sc.left=-16;sc.right=16;sc.top=16;sc.bottom=-16;sc.near=1;sc.far=80;sun.shadow.bias=-.0004;sun.shadow.normalBias=.03;
     this.root.add(sun,sun.target);this.sun=sun;this.follow(V(0,0,-6));
-    const gm=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshStandardMaterial({map:groundTex(),roughness:.95}));gm.rotation.x=-Math.PI/2;gm.receiveShadow=true;this.root.add(gm);
+    const stone=groundTex();
+    const gm=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshStandardMaterial({map:stone,bumpMap:stone,bumpScale:.035,roughness:.84}));gm.rotation.x=-Math.PI/2;gm.receiveShadow=true;this.root.add(gm);
     this.lamps=[];for(let i=0;i<4;i++){const l=new THREE.PointLight(0xffa860,0,7,1.6);this.root.add(l);this.lamps.push(l)}this.nl=0}
   follow(c){this.sun.position.copy(c).addScaledVector(SUN,40);this.sun.target.position.copy(c)}
   lamp(p){if(this.nl>=this.lamps.length)return;const l=this.lamps[this.nl++];l.position.copy(p);l.intensity=3}
   // edifici e colline lontani (non distruttibili) attorno all'area di gioco
   backdrop(cx,cz,R,arc=Math.PI*1.2){const g=new THREE.Group(),wall=new THREE.MeshStandardMaterial({color:0xcbb59c,roughness:1}),roof=new THREE.MeshStandardMaterial({color:0x3b3436,roughness:.8}),wood=new THREE.MeshStandardMaterial({color:0x5a3a28,roughness:.9});
+    // Travi, sporti e finestre raggruppati in due sole chiamate di disegno.
+    const beams=[],panes=[];
     const n=Math.round(arc*R/7);for(let i=0;i<n;i++){const a=-arc/2+(i+.5)/n*arc,r=R+rand(0,6),x=cx+Math.sin(a)*r,z=cz-Math.cos(a)*r,w=rand(5,9),h=rand(4,8),d=rand(5,8);
       const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),Math.random()<.3?wood:wall);b.position.set(x,h/2,z);b.rotation.y=-a;g.add(b);
-      const rf=new THREE.Mesh(new THREE.CylinderGeometry(.01,w*.72,2.4,4,1),roof);rf.scale.set(1,1,d/w);rf.position.set(x,h+1.2,z);rf.rotation.y=-a+Math.PI/4;g.add(rf);
+      const detail=(list,u,y,zLocal,width,height,depth)=>{
+        const local=new THREE.Matrix4().makeScale(width,height,depth);
+        local.setPosition(u,y,zLocal);
+        list.push(new THREE.Matrix4().makeRotationY(-a).setPosition(x,0,z).multiply(local));
+      };
+      detail(beams,0,h-.14,0,w+.72,.28,d+.72);
+      detail(beams,0,h*.53,0,w+.24,.19,d+.24);
+      for(let j=-2;j<=2;j++)detail(beams,j*w*.247,h/2,d/2,.16,h,.22);
+      for(let j=-1;j<=1;j++){
+        const u=j*w*.265,y=h*.76;
+        detail(panes,u,y,d/2+.11,w*.18,h*.26,.08);
+        for(let k=-1;k<=1;k++)detail(beams,u+k*w*.09,y,d/2+.17,.075,h*.28,.08);
+        for(let k=-1;k<=1;k++)detail(beams,u,y+k*h*.13,d/2+.17,w*.19,.07,.08);
+      }
+      const rf=new THREE.Mesh(new THREE.CylinderGeometry(.01,(w+1)*.71,2.4,4,1),roof);rf.scale.set(1,1,(d+1)/(w+1));rf.position.set(x,h+1.2,z);rf.rotation.y=-a+Math.PI/4;g.add(rf);
       if(Math.random()<.4){const t=new THREE.Mesh(new THREE.BoxGeometry(w*.5,h*.6,d*.5),wall);t.position.set(x,h+2.2,z);t.rotation.y=-a;g.add(t)}}
+    for(const [list,mat] of [[beams,wood],[panes,new THREE.MeshStandardMaterial({color:0xe9b77d,emissive:0x9b491f})]]){
+      const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(),mat,list.length);
+      list.forEach((m,i)=>mesh.setMatrixAt(i,m));g.add(mesh);
+    }
     for(let i=0;i<7;i++){const a=-1.2+i*.4,r=R+60,hill=new THREE.Mesh(new THREE.SphereGeometry(rand(30,50),18,10),new THREE.MeshStandardMaterial({color:hsl(.06,.25,rand(.22,.3)),roughness:1}));hill.scale.y=rand(.35,.55);hill.position.set(cx+Math.sin(a)*r,-4,cz-Math.cos(a)*r);g.add(hill)}
     g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true}});this.root.add(g);return g}
   dispose(){this.scene.remove(this.root)}
@@ -113,7 +134,7 @@ export const B={
   cassa(F,x,y,z,s=.6,ry=0,o={}){return F.box('legno',x,y+s/2,z,s,s,s,ry,{col:hsl(.08,.45,rand(.42,.5)),tag:o.tag,anchor:y<.05?true:undefined})},
   pila(F,x,z,liv=3,s=.6,o={}){const out=[];for(let l=0;l<liv;l++){const k=liv-l;for(let i=0;i<k;i++){const p=B.cassa(F,x+(i-(k-1)/2)*(s+.02),l*s,z+rand(-.04,.04),s,rand(-.08,.08),o);if(p)out.push(p)}}F.autoLink(out,.04);return out},
   barile(F,x,z,o={}){const p=F.add('cyl','legno',V(x,.42,z),Q(rand(0,6)),V(.56,.84,.56),{col:hsl(.05,.5,.3),tag:o.tag});if(p)p.anchor=true;return[p]},
-  vaso(F,x,z,s=1,o={}){const col=pick([hsl(.58,.35,.75),hsl(.4,.25,.62),hsl(.08,.5,.55),hsl(0,0,.88)]);const a=F.add('cyl','ceramica',V(x,.3*s,z),Q(rand(0,6)),V(.46*s,.6*s,.46*s),{col,tag:o.tag}),b=F.add('cyl','ceramica',V(x,.68*s,z),Q(),V(.24*s,.18*s,.24*s),{col,tag:o.tag});
+  vaso(F,x,z,s=1,o={}){const col=pick([hsl(.58,.35,.75),hsl(.4,.25,.62),hsl(.08,.5,.55),hsl(0,0,.88)]);const a=F.add('vase','ceramica',V(x,.3*s,z),Q(rand(0,6)),V(.46*s,.6*s,.46*s),{col,tag:o.tag}),b=F.add('neck','ceramica',V(x,.68*s,z),Q(),V(.24*s,.18*s,.24*s),{col,tag:o.tag});
     F.autoLink([a,b].filter(Boolean));return[a,b]},
   // lanterna di pietra con la luce di carta
   lanterna(F,S,x,z,o={}){const g=hsl(.08,.08,.5),out=[F.box('pietra',x,.14,z,.6,.28,.6,0,{col:g,tag:o.tag}),F.add('cyl','pietra',V(x,.65,z),Q(),V(.22,.74,.22),{col:g,tag:o.tag}),

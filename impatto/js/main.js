@@ -4,17 +4,17 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
-import {clamp,lerp,rand,pick,V,$} from './util.js?v=202612201317';
-import {sfx} from './audio.js?v=202612201317';
-import {G,store} from './stato.js?v=202612201317';
-import {Fisica} from './fisica.js?v=202612201317';
-import {Scena,B} from './scena.js?v=202612201317';
-import {FX} from './fx.js?v=202612201317';
-import {Braccia} from './braccia.js?v=202612201317';
-import {Colpi,COLPI} from './colpi.js?v=202612201317';
-import {Automa,TIPI} from './nemici.js?v=202612201317';
-import * as Mano from './mano.js?v=202612201317';
-const VERSIONE='1.0.0';
+import {clamp,lerp,rand,pick,V,$} from './util.js?v=202612211412';
+import {sfx} from './audio.js?v=202612211412';
+import {G,store} from './stato.js?v=202612211412';
+import {Fisica} from './fisica.js?v=202612211412';
+import {Scena,B} from './scena.js?v=202612211412';
+import {FX} from './fx.js?v=202612211412';
+import {Braccia} from './braccia.js?v=202612211412';
+import {Colpi,COLPI} from './colpi.js?v=202612211412';
+import {Automa,TIPI} from './nemici.js?v=202612211412';
+import * as Mano from './mano.js?v=202612211412';
+const VERSIONE='1.1.0';
 const isTouch=matchMedia('(pointer:coarse)').matches;
 
 /* ---------------- renderer ---------------- */
@@ -49,10 +49,36 @@ const col=()=>color;
 
 /* ---------------- colpi ---------------- */
 const colpi=new Colpi({cam:camera,get F(){return F},foes:()=>foes,fx,color:col,power:()=>P.fury>0?1.45:1,shake:v=>{G.shake=Math.max(G.shake,v)}});
+// Allenamento libero: valuta la tecnica riconosciuta anche se il bersaglio è già distrutto.
+const drillSteps=['guardia','pugno','gancio','montante','martello','palmo','fendente','guardia'];
+let drillIndex=-1,errors=0;
+function coach(move){
+  if(drillIndex<0 || drillIndex>=drillSteps.length)return;
+  let note='';
+  if(move===drillSteps[drillIndex])drillIndex++;
+  else if(move && move!=='guardia'){
+    errors++;
+    note='Rilevato '+COLPI[move].nome.toLowerCase()+'. Riprova. ';
+  }else if(move)return;
+  const next=COLPI[drillSteps[drillIndex]];
+  $('#coach').innerHTML=next?
+    '<b>'+(drillIndex+1)+' / '+drillSteps.length+' · '+next.nome+'</b>'+note+next.gesto:
+    '<b>Serie completata</b>6 colpi e 2 guardie · Altri colpi rilevati '+errors;
+  if(!next)$('#drill').textContent='Ripeti la serie';
+}
+function setDrill(active){
+  drillIndex=active?0:-1;errors=0;
+  $('#coach').hidden=!active;
+  $('#drill').setAttribute('aria-pressed',String(active));
+  $('#drill').textContent=active?'Termina serie':'Allenamento guidato';
+  if(active)coach(Mano.I.guard?'guardia':null);
+}
+$('#drill').onclick=()=>setDrill(drillIndex<0||drillIndex===drillSteps.length);
 const pend=[];
 function doStrike(ev){if(G.state!=='play'||G.paused)return;
   if((ev.t==='doppio'||ev.t==='terremoto')&&!P.infinite){if(P.ki<35){ev.t=ev.t==='doppio'?'palmo':'martello';toast('Energia insufficiente: colpisci per ricaricarla','#ffb0a0')}else P.ki-=35}
   if(P.guard)return;
+  if(ev.webcam)coach(ev.t);
   if(ev.t==='doppio'||ev.t==='terremoto'){arms.strike(0,ev);arms.strike(1,ev)}else arms.strike(ev.h??1,ev);
   pend.push({t:ev.t==='fendente'?.05:.08,ev})}
 function resolve(ev){const r=colpi.run(ev);P.used.add(ev.t);lastKind=ev.t;lastKindT=.6;
@@ -127,7 +153,7 @@ addEventListener('keyup',e=>{M.keys[e.code]=false});
 function mouseIntent(){const m=G.input==='mouse'&&!isTouch?[{x:M.x,y:M.y,open:M.down&&M.down.btn===2}]:[];
   return{events:M.ev.splice(0),guard:!!M.keys.Space,arms:[null,null],marks:m}}
 function handIntent(){const I=Mano.I,seen=I.seen&&performance.now()/1000-I.last<.5;const a=[null,null],marks=[];
-  if(seen)for(const h of I.hands){const p=Mano.toScreen(h.cx,h.cy),o={x:p.x,y:p.y,open:h.st==='open',shape:h.st==='fist'||h.st==='mid'?'fist':h.nz<.4?'taglio':'open'};a[h.slot??0]=o;marks.push(o)}
+  if(seen)for(const h of I.hands){const p=Mano.toScreen(h.x,h.y),o={x:p.x,y:p.y,open:h.st==='open',shape:h.shape};a[h.slot??0]=o;marks.push(o)}
   const ev=I.events.splice(0).concat(M.ev.splice(0));return{events:ev,guard:seen&&I.guard||!!M.keys.Space,arms:a,marks}}
 
 /* ---------------- avversari ---------------- */
@@ -175,11 +201,11 @@ function buildArena(){newWorld();S.backdrop(0,0,22,Math.PI*1.3);
 const best=store.get('best',{});
 const MODES={
   dojo:{key:'dojo',name:'Cortile libero',
-    start(){buildDojo();P.infinite=infOn;$('#side').classList.add('on');$('#hpbar').style.visibility='hidden';
+    start(){$('#drill').hidden=G.input!=='hand';buildDojo();P.infinite=infOn;$('#side').classList.add('on');$('#hpbar').style.visibility='hidden';
       G.timers.push({t:.3,fn:()=>banner('Cortile libero',G.input==='hand'?'Pugni verso la webcam, palmi aperti, fendenti di taglio':'Clic: pugno · destro: palmo · trascina: fendente',3.5)})},
     update(dt){fx.petals(V(0,0,-6),dt);$('#mstat').textContent=`Distruzione ${Math.round(F.pct()*100)}% · colpi ${ORDER.filter(k=>P.used.has(k)||(k==='guardia'&&P.usedG)).length}/${ORDER.length}`;
       const p=Math.round(F.pct()*100);if(p>=(this.next||25)&&p<100){toast(p+'% del cortile distrutto','#ffd27a');this.next=(this.next||25)+25}},
-    end(){$('#side').classList.remove('on');$('#hpbar').style.visibility='';this.next=0}},
+    end(){setDrill(false);$('#side').classList.remove('on');$('#hpbar').style.visibility='';this.next=0}},
   percorso:{key:'percorso',name:'Sfondamento',
     start(){buildPercorso();P.infinite=false;this.k=0;this.walk=0;this.n0=SEZ.map((s,k)=>breachN(k));this.enter(0)},
     enter(k){this.k=k;this.open=false;this.spawned=false;const s=SEZ[k];banner(`${k+1}/${SEZ.length} · ${s.nome}`,k===0?'Abbatti chi ti sbarra la strada, poi sfonda il muro':'Sfonda il muro per passare',2.4,'#ffd8b8');
@@ -206,7 +232,7 @@ let infOn=true,lastKey='dojo';
 function startMode(k){sfx.init();cleanup();lastKey=k;G.mode=MODES[k];G.state='play';G.stats={t0:G.time};G.timers=[];
   Object.assign(P,{hp:100,ki:100,combo:0,comboT:0,fury:0,score:0,guard:false,used:new Set(),usedG:false});camT.set(0,1.62,0);CAM.copy(camT);
   $('#mname').textContent=G.mode.name;['menu','over','start'].forEach(s=>$('#'+s).classList.remove('on'));$('#hud').classList.add('on');$('#gest').classList.add('on');$('#btnbar').classList.add('on');$('#tbtn').classList.toggle('on',isTouch&&G.input!=='hand');
-  G.mode.start();Mano.showChips(true);arms.show(true)}
+  Mano.resetMotion();G.mode.start();Mano.showChips(true);arms.show(true)}
 function cleanup(){if(G.mode&&G.mode.end)G.mode.end();G.mode=null;pend.length=0;for(const e of foes)if(e.alive)e.dispose();foes=[];$('#warn').classList.remove('on')}
 function endMode(win){if(G.state!=='play')return;const m=G.mode;G.state='result';
   const t=Math.round(G.time-G.stats.t0),k=m.key;const rec=best[k];let isBest=false;if(win&&(rec==null||P.score>rec.score)){best[k]={score:P.score,t};store.set('best',best);isBest=true}
@@ -219,7 +245,7 @@ function goMenu(){cleanup();setPause(false);G.state='menu';$('#hud').classList.r
   $('#menu').classList.add('on');for(const k of['percorso','assedio']){const r=best[k];$('#rec_'+k).textContent=r?`Record ${r.score.toLocaleString('it-IT')} punti`:''}
   $('#menuNote').textContent=G.input==='hand'?'Punta una voce con la mano e tienila ferma per un secondo, oppure cliccala.':'';
   if(!F||G.menuWorld!=='dojo'){buildDojo();G.menuWorld='dojo'}}
-function setPause(on){on=!!on&&G.state==='play';if(on===!!G.paused)return;G.paused=on;$('#pause').classList.toggle('on',on)}
+function setPause(on){on=!!on&&G.state==='play';if(on===!!G.paused)return;G.paused=on;Mano.resetMotion();$('#pause').classList.toggle('on',on)}
 $('#infBtn').onclick=()=>{infOn=!infOn;P.infinite=infOn;$('#infBtn').textContent='Energia infinita: '+(infOn?'sì':'no');$('#infBtn').setAttribute('aria-pressed',String(infOn))};
 $('#foeBtn').onclick=()=>{sfx.ui();spawn(pick(['legno','legno','lesto','pietra']),V(rand(-1.5,1.5),0,-7.5))};
 $('#mBack').onclick=()=>{$('#menu').classList.remove('on');$('#start').classList.add('on');G.state='start'};
@@ -263,7 +289,7 @@ function step(dt){G.time+=dt;
   handCursor(dt);
   const play=G.state==='play'&&!G.paused;
   G.hitStop=Math.max(0,G.hitStop-dt);const gdt=play?(G.hitStop>0?dt*.12:dt):(G.state==='menu'||G.state==='start'||G.state==='result'?dt:0);
-  if(play){P.guard=inp.guard;for(const ev of inp.events)doStrike(ev);
+  if(play){if(Mano.I.guard&&!P.guard)coach('guardia');P.guard=inp.guard;for(const ev of inp.events)doStrike(ev);
     for(let i=pend.length-1;i>=0;i--){pend[i].t-=dt;if(pend[i].t<=0){const e=pend.splice(i,1)[0].ev;resolve(e)}}
     P.comboT=Math.max(0,P.comboT-dt);if(P.comboT<=0)P.combo=0;P.fury=Math.max(0,P.fury-dt);
     if(!P.infinite)P.ki=Math.min(100,P.ki+dt*2.5);else P.ki=100}
