@@ -27,6 +27,7 @@ button{font:inherit;cursor:pointer}
 #pip video{opacity:.45}
 #cur{position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;border:2px solid rgba(110,230,255,.9);box-shadow:0 0 16px rgba(90,220,255,.7);z-index:6;pointer-events:none;opacity:0;transition:opacity .25s,background .15s,transform .05s linear}
 #cur.on{opacity:1}#cur.grab{background:rgba(255,192,74,.3);border-color:var(--o)}
+#flash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0}#flash.on{animation:fl .7s ease-out}@keyframes fl{0%{opacity:1}100%{opacity:0}}
 #tag{position:fixed;left:0;top:0;z-index:6;pointer-events:none;padding:5px 10px;font-size:12px;letter-spacing:.1em;background:rgba(4,20,30,.85);border:1px solid rgba(255,192,74,.6);border-radius:3px;opacity:0;transition:opacity .2s;white-space:nowrap}
 #start{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at center,rgba(6,30,44,.92),rgba(2,5,9,.98));text-align:center;padding:24px}
 #start h1{font-weight:700;font-size:clamp(30px,6vw,52px);line-height:1.05;letter-spacing:.32em;margin:0 0 6px;color:#fff;text-shadow:0 0 30px rgba(98,227,255,.7)}
@@ -53,7 +54,7 @@ button{font:inherit;cursor:pointer}
 <div id="say" aria-live="polite"></div>
 <div id="hint">🤏 PIZZICA E RUOTA · 👐 ALLARGA LE MANI PER ESPLODERE · 🙌 AVVICINALE PER RICOMPORRE</div>
 <div id="pip"><video id="vid" playsinline muted></video><canvas id="sk"></canvas></div>
-<div id="cur"></div><div id="tag"></div>
+<div id="flash"></div><div id="cur"></div><div id="tag"></div>
 <div id="start">
  <div>
   <h1>JARVIS</h1>
@@ -134,7 +135,7 @@ function buildHolo(d){MODE='holo';$('#tt').textContent='OLOGRAMMA · '+String(d.
   parts.forEach((m,i)=>{m.position.copy(m.userData.home).addScaledVector(m.userData.off,q2);const lb=m.userData.lb;if(lb){wp.copy(cs[i]).add(m.userData.off.clone().multiplyScalar(q2));wp.sub(ctr);wp.multiplyScalar(1);mod.localToWorld(wp.copy(cs[i]).addScaledVector(m.userData.off,q2));root.worldToLocal(wp);lb.position.copy(wp).add(new THREE.Vector3(0,5,0));lb.material.opacity=Math.max(0,(q2-.5)/.5)*.95;lb.visible=lb.material.opacity>.01}});
   const a=geo.attributes.position.array;pm.forEach((idx,m)=>{const o=m.userData.off;if(!o)return;for(const j of idx){a[j*3]=base[j*3]+o.x*q2;a[j*3+1]=base[j*3+1]+o.y*q2;a[j*3+2]=base[j*3+2]+o.z*q2}});geo.attributes.position.needsUpdate=true;
   pts.material.opacity=.55+.2*Math.sin(t*2.2);mod.visible=true};
- explodeFn=on=>{if(!can){say('Questo oggetto preferisco non smontarlo: non sono sicuro di com\'è fatto dentro.');return}if(on===(V.et===1))return;V.et=on?1:0;whoosh(on);if(on)say('Vista esplosa: '+[...new Set(parts.map(m=>m.userData.nome).filter(Boolean))].slice(0,6).join(', ')+'.');else say('Ricomposto.')};
+ explodeFn=on=>{if(!can){say('Questo oggetto preferisco non smontarlo: non sono sicuro di com\'è fatto dentro.');return}if(on===(V.et===1))return;V.et=on?1:0;on?SFX.explode():SFX.implode();shock(!on,on?0xffc04a:0x62e3ff);if(on)say('Vista esplosa: '+[...new Set(parts.map(m=>m.userData.nome).filter(Boolean))].slice(0,6).join(', ')+'.');else say('Ricomposto.')};
  drillFn=()=>explodeFn(true);homeFn=()=>explodeFn(false);$('#xb').style.display=can?'':'none';
  $('#what').textContent=`Afferra, ruota ed esplodi «${d.nome||'l\'oggetto'}» con le mani.`}
 
@@ -155,31 +156,59 @@ function buildGal(d){MODE='gal';$('#tt').textContent='GALASSIA DEI CONCETTI';$('
  let focus=null;const ft=new THREE.Vector3();
  tick=t=>{sys.forEach((s,i)=>{s.orb.rotation.y=t*(.15+.03*(i%4));const on=s===focus;s.els.forEach(l=>{l.material.opacity+=((on?.95:0)-l.material.opacity)*.1;l.visible=l.material.opacity>.02});s.core.scale.setScalar(1+(s===hover?.25+.08*Math.sin(t*6):0))})};
  const nearest=()=>{let b=null,bd=1e9;const v=new THREE.Vector3();sys.forEach(s=>{s.g.getWorldPosition(v);v.project(cam);const dd=Math.hypot(v.x-(CUR.on?CUR.nx:0),v.y-(CUR.on?CUR.ny:0));if(v.z<1&&dd<bd){bd=dd;b=s}});return b};
- let hover=null;galHover=()=>{hover=CUR.on?nearest():null;const tg=$('#tag');if(hover&&CUR.on){tg.textContent='◉ '+hover.c.n;tg.style.transform=`translate(${CUR.x+26}px,${CUR.y-30}px)`;tg.style.opacity=1}else tg.style.opacity=0};
- drillFn=()=>{const s=hover||nearest();if(!s)return;focus=s;V.auto=false;s.g.getWorldPosition(ft);V.target=root.worldToLocal(ft.clone());V.zt=2.6;whoosh(true);say(s.c.n+': '+(s.c.e||[]).slice(0,4).join(', ')+((s.c.e||[]).length>4?'…':''))};
- homeFn=()=>{focus=null;V.target=null;V.zt=1;V.auto=true;whoosh(false);say('Vista d\'insieme.')};
+ let hover=null,lastHov=null;galHover=()=>{hover=CUR.on?nearest():null;if(hover&&hover!==lastHov)SFX.hover();lastHov=hover;const tg=$('#tag');if(hover&&CUR.on){tg.textContent='◉ '+hover.c.n;tg.style.transform=`translate(${CUR.x+26}px,${CUR.y-30}px)`;tg.style.opacity=1}else tg.style.opacity=0};
+ drillFn=()=>{const s=hover||nearest();if(!s)return;focus=s;V.auto=false;s.g.getWorldPosition(ft);V.target=root.worldToLocal(ft.clone());V.zt=2.6;SFX.drill();shock(false,s.col);say(s.c.n+': '+(s.c.e||[]).slice(0,4).join(', ')+((s.c.e||[]).length>4?'…':''))};
+ homeFn=()=>{if(!V.target&&V.zt===1)return;focus=null;V.target=null;V.zt=1;V.auto=true;SFX.rollup();shock(true);say('Vista d\'insieme.')};
  explodeFn=on=>on?drillFn():homeFn();
  $('#what').textContent='Esplora la tua galassia dei concetti con le mani: allarga le mani per entrare in un nucleo, avvicinale per tornare su.'}
 let galHover=()=>{};
 
-/* ---------- suoni ---------- */
-let AC=null;const au=()=>{try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}};
-function tone(f,d,type='sine',v=.08,f2){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d+.05)}
-const whoosh=on=>{tone(on?180:900,.5,'sawtooth',.03,on?1400:160);tone(on?660:440,.25,'sine',.06,on?990:330)};
-const tick1=()=>tone(1600,.05,'sine',.04);
-
+/* ---------- suoni: sintetizzati al momento, con un piccolo riverbero ---------- */
+let AC=null,OUT=null,REV=null,NB=null,ZN=null,HUM=null;
+const au=()=>{try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();const comp=AC.createDynamicsCompressor();OUT=AC.createGain();OUT.gain.value=.9;OUT.connect(comp);comp.connect(AC.destination);
+  // riverbero: due linee di ritardo incrociate e filtrate
+  REV=AC.createGain();REV.gain.value=.5;const d1=AC.createDelay(1),d2=AC.createDelay(1),f1=AC.createBiquadFilter(),f2=AC.createBiquadFilter(),fb1=AC.createGain(),fb2=AC.createGain();d1.delayTime.value=.13;d2.delayTime.value=.21;f1.type=f2.type='lowpass';f1.frequency.value=3200;f2.frequency.value=2400;fb1.gain.value=fb2.gain.value=.42;
+  REV.connect(d1);REV.connect(d2);d1.connect(f1);f1.connect(fb2);fb2.connect(d2);d2.connect(f2);f2.connect(fb1);fb1.connect(d1);f1.connect(OUT);f2.connect(OUT);
+  NB=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate);const nd=NB.getChannelData(0);for(let k=0;k<nd.length;k++)nd[k]=Math.random()*2-1;
+  // voce continua dello zoom: fruscio filtrato che segue la velocità
+  const zs=AC.createBufferSource();zs.buffer=NB;zs.loop=true;const zf=AC.createBiquadFilter();zf.type='bandpass';zf.Q.value=4;const zg=AC.createGain();zg.gain.value=0;zs.connect(zf);zf.connect(zg);zg.connect(OUT);zg.connect(REV);zs.start();ZN={f:zf,g:zg};
+  // ronzio della presa: sale di tono con la velocità di rotazione
+  const ho=AC.createOscillator(),ho2=AC.createOscillator(),hf=AC.createBiquadFilter(),hg=AC.createGain();ho.type='sawtooth';ho2.type='sine';ho.frequency.value=70;ho2.frequency.value=140;hf.type='lowpass';hf.frequency.value=500;hg.gain.value=0;ho.connect(hf);ho2.connect(hf);hf.connect(hg);hg.connect(OUT);ho.start();ho2.start();HUM={o:ho,o2:ho2,f:hf,g:hg}}
+ if(AC.state==='suspended')AC.resume()}catch(e){}};
+function osc(f,d,{type='sine',v=.08,f2=null,at=.005,delay=0,rev=.3}={}){if(!AC)return;const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.0005,t+d);o.connect(g);g.connect(OUT);if(rev){const s=AC.createGain();s.gain.value=rev;g.connect(s);s.connect(REV)}o.start(t);o.stop(t+d+.05)}
+function noise(d,{f=800,f2=null,q=1.2,v=.1,at=.01,delay=0,type='bandpass',rev=.4}={}){if(!AC)return;const t=AC.currentTime+delay,b=AC.createBufferSource(),fl=AC.createBiquadFilter(),g=AC.createGain();b.buffer=NB;fl.type=type;fl.Q.value=q;fl.frequency.setValueAtTime(f,t);if(f2)fl.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+at);g.gain.exponentialRampToValueAtTime(.0005,t+d);b.connect(fl);fl.connect(g);g.connect(OUT);if(rev){const s=AC.createGain();s.gain.value=rev;g.connect(s);s.connect(REV)}b.start(t,Math.random());b.stop(t+d+.05)}
+const SFX={
+ explode(){osc(95,.9,{v:.35,f2:32,rev:.1});noise(1,{f:260,f2:7000,v:.22,at:.02});[1318,1760,2637,3520].forEach((f,i)=>osc(f,1.4,{v:.05,delay:.12+i*.07,rev:.9}));osc(2200,.7,{type:'triangle',v:.05,delay:.08,rev:.8})},
+ implode(){noise(.75,{f:6500,f2:280,v:.2,at:.55});osc(1600,.6,{v:.04,f2:420,at:.4,rev:.6});osc(120,.35,{v:.3,f2:55,delay:.62,rev:.1});osc(1250,.06,{type:'square',v:.05,delay:.64,rev:.4});osc(1880,.08,{type:'square',v:.035,delay:.69,rev:.5})},
+ drill(){osc(110,1,{type:'sawtooth',v:.05,f2:1700,at:.3,rev:.5});noise(1,{f:300,f2:5200,v:.16,at:.4,q:2});[523,659,784,1046].forEach((f,i)=>osc(f,1.2,{v:.045,delay:.35+i*.05,rev:.9}));osc(60,.6,{v:.3,f2:40,delay:.85,rev:0})},
+ rollup(){noise(.9,{f:5200,f2:260,v:.15,at:.1,q:2});osc(1500,.8,{type:'sawtooth',v:.04,f2:120,rev:.5});[1046,784,659,523].forEach((f,i)=>osc(f,1,{v:.04,delay:.3+i*.06,rev:.9}))},
+ grab(){osc(520,.12,{v:.07,f2:900,rev:.2});noise(.06,{f:4000,v:.06,q:3,rev:.1})},
+ release(){osc(900,.14,{v:.05,f2:480,rev:.3})},
+ hover(){osc(2400,.05,{v:.025,rev:.4})},
+ start(){osc(40,1.6,{v:.3,f2:110,at:.4,rev:.2});noise(1.4,{f:120,f2:3500,v:.12,at:.8});[880,1320,1760].forEach((f,i)=>osc(f,1.2,{v:.05,delay:1+i*.08,rev:.9}))},
+ back(){[1760,1320,880].forEach((f,i)=>osc(f,.5,{v:.04,delay:i*.07,rev:.8}));osc(220,.8,{v:.2,f2:50,delay:.15,rev:.2})}};
+const whoosh=on=>{};const tick1=()=>SFX.grab();
+/* ---------- effetti visivi di transizione: onda d'urto, lampo, colpo d'obiettivo ---------- */
+const FX={rings:[],fov:0};
+function shock(implode=false,color=0xffc04a){const m=new THREE.Mesh(new THREE.RingGeometry(.975,1,128),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));m.lookAt(cam.position);S.add(m);
+ const m2=m.clone();m2.material=m.material.clone();m2.material.color.set(0x62e3ff);S.add(m2);FX.rings.push({m,m2,t:0,implode,pos:tgt.clone()});
+ const f=$('#flash');f.style.background=implode?'radial-gradient(circle,rgba(98,227,255,.35),transparent 60%)':'radial-gradient(circle,rgba(255,225,170,.55),transparent 62%)';f.classList.remove('on');void f.offsetWidth;f.classList.add('on');FX.fov=implode?-7:9}
+function fxStep(dt){for(let i=FX.rings.length-1;i>=0;i--){const r=FX.rings[i];r.t+=dt;const k=Math.min(1,r.t/.9),e=1-Math.pow(1-k,3),sc=r.implode?120*(1-e)+2:2+e*130,sc2=r.implode?150*(1-e)+2:2+e*95;
+  r.m.position.copy(r.pos);r.m2.position.copy(r.pos);r.m.lookAt(cam.position);r.m2.lookAt(cam.position);r.m.scale.setScalar(sc);r.m2.scale.setScalar(sc2);r.m.material.opacity=.9*(1-k);r.m2.material.opacity=.6*(1-k);
+  if(k>=1){S.remove(r.m);S.remove(r.m2);r.m.geometry.dispose();FX.rings.splice(i,1)}}
+ FX.fov*=.9;cam.fov=45+FX.fov;cam.updateProjectionMatrix()}
 /* ---------- cursore e interazione (mano, dito o mouse) ---------- */
 const CUR={on:false,x:0,y:0,nx:0,ny:0,grab:false};
 function setCur(x,y,on,grab){CUR.on=on;CUR.x=x;CUR.y=y;CUR.nx=x/innerWidth*2-1;CUR.ny=-(y/innerHeight*2-1);CUR.grab=grab;const c=$('#cur');c.classList.toggle('on',on);c.classList.toggle('grab',!!grab);c.style.transform=`translate(${x}px,${y}px)`}
 function rotateBy(dx,dy){V.vy=dx*4;V.vp=dy*3;V.auto=false;V.yaw+=dx*4;V.pitch=clamp(V.pitch+dy*3,-1.2,1.2)}
 // mouse e touch come alternativa
-{let drag=null,pinch0=0;cv.addEventListener('pointerdown',e=>{au();drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
+{let drag=null,pinch0=0;cv.addEventListener('pointerdown',e=>{au();SFX.grab();drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)});
  cv.addEventListener('pointermove',e=>{if(!HAND.active&&e.pointerType==='mouse')setCur(e.clientX,e.clientY,true,!!drag);if(drag){rotateBy((e.clientX-drag.x)/innerWidth,(e.clientY-drag.y)/innerHeight);drag={x:e.clientX,y:e.clientY}}});
- cv.addEventListener('pointerup',()=>{drag=null});cv.addEventListener('wheel',e=>{V.zt=clamp(V.zt*(e.deltaY>0?.9:1.1),.4,4)},{passive:true});
+ cv.addEventListener('pointerup',()=>{if(drag)SFX.release();drag=null});cv.addEventListener('wheel',e=>{V.zt=clamp(V.zt*(e.deltaY>0?.9:1.1),.4,4)},{passive:true});
  cv.addEventListener('dblclick',()=>explodeFn&&explodeFn(V.et!==1))}
 $('#xb').onclick=()=>{au();if(MODE==='gal'){(V.target?homeFn:drillFn)();$('#xb').textContent=V.target?'◎ TORNA SU':'◎ ENTRA'}else explodeFn&&explodeFn(V.et!==1)};
 $('#back').onclick=goBack;
-function goBack(){say('Torno a Jarvis.');try{HAND.stop()}catch(e){}setTimeout(()=>{try{window.close()}catch(e){}setTimeout(()=>{location.href=JURL},350)},400)}
+function goBack(){au();SFX.back();say('Torno a Jarvis.');try{HAND.stop()}catch(e){}setTimeout(()=>{try{window.close()}catch(e){}setTimeout(()=>{location.href=JURL},350)},400)}
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='e')explodeFn&&explodeFn(true);if(k==='c')(MODE==='gal'?homeFn:()=>explodeFn&&explodeFn(false))();if(k==='escape')goBack()});
 
 /* ---------- riconoscimento della mano: MediaPipe del sito (Aura/Starblade), filtro One Euro ---------- */
@@ -214,7 +243,7 @@ function handStep(now){if(!HAND.active||!HAND.lm)return;const v=$('#vid');if(v.r
   const m=map((a.cx+b.cx)/2,(a.cy+b.cy)/2);setCur(m[0],m[1],true,a.pinch&&b.pinch);G.grab=null;return}
  const h=H[0];G.z0=0;G.spread=[];const raw=h.pinch?[h.cx,h.cy]:[h.ix,h.iy],x=HAND.fx.f(raw[0],t),y=HAND.fy.f(raw[1],t),[sx,sy]=map(x,y);setCur(sx,sy,true,h.pinch);galHover();
  if(h.pinch){if(!G.grab){G.grab={x,y,t};tick1()}else{rotateBy(x-G.grab.x,y-G.grab.y);G.grab.x=x;G.grab.y=y}}
- else{if(G.grab&&t-G.grab.t<.3&&MODE==='gal'){drillFn();$('#xb').textContent='◎ TORNA SU'}G.grab=null}
+ else{if(G.grab){SFX.release();if(t-G.grab.t<.3&&MODE==='gal'){drillFn();$('#xb').textContent='◎ TORNA SU'}}G.grab=null}
  if(h.open&&!h.pinch){if(!G.openT)G.openT=t;if(t-G.openT>1.4&&t-G.last>1.5){G.last=t;G.openT=0;V.yaw=0;V.pitch=.12;V.zt=1;V.auto=true;if(MODE==='gal'&&V.target){homeFn();$('#xb').textContent='◎ ENTRA'}say('Vista iniziale.')}}else G.openT=0}
 const sk=$('#sk'),sg=sk.getContext('2d'),HC=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 function drawSkel(L){sk.width=sk.clientWidth;sk.height=sk.clientHeight;sg.clearRect(0,0,sk.width,sk.height);sg.strokeStyle='#62e3ff';sg.lineWidth=2;sg.fillStyle='#ffc04a';
@@ -238,7 +267,9 @@ function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspe
 const tgt=new THREE.Vector3();
 R.setAnimationLoop(ms=>{const t=ms/1000;handStep(ms);
  if(V.auto)V.yaw+=.0035;else if(!G.grab){V.yaw+=V.vy*.12;V.pitch=clamp(V.pitch+V.vp*.12,-1.2,1.2);V.vy*=.92;V.vp*=.9}
- V.ex+=(V.et-V.ex)*.06;V.zoom+=(V.zt-V.zoom)*.08;root.rotation.set(V.pitch,V.yaw,0);
+ V.ex+=(V.et-V.ex)*.06;const zv=(V.zt-V.zoom)*.08;V.zoom+=zv;fxStep(1/60);
+ if(ZN&&AC){const a=Math.min(.16,Math.abs(zv)*2.2),tt=AC.currentTime;ZN.g.gain.setTargetAtTime(a,tt,.05);ZN.f.frequency.setTargetAtTime(zv>0?900+V.zoom*900:2600-V.zoom*500,tt,.08)}
+ if(HUM&&AC){const sp=Math.min(1,Math.hypot(V.vy,V.vp)*40),grab=!!(G.grab||CUR.grab),tt=AC.currentTime;HUM.g.gain.setTargetAtTime(grab?.025+sp*.05:0,tt,.08);HUM.o.frequency.setTargetAtTime(62+sp*90,tt,.06);HUM.o2.frequency.setTargetAtTime(124+sp*180,tt,.06);HUM.f.frequency.setTargetAtTime(380+sp*1400,tt,.06)}root.rotation.set(V.pitch,V.yaw,0);
  const base=MODE==='gal'?230:150,dist=base/V.zoom/Math.min(1,innerWidth/innerHeight*1.2)*Math.max(1,Math.sqrt(560/innerHeight));tgt.lerp(V.target?V.target.clone().applyEuler(root.rotation):new THREE.Vector3(),.08);
  cam.position.set(tgt.x,tgt.y+dist*.12,tgt.z+dist);cam.lookAt(tgt);tick(t);R.render(S,cam)});
 
@@ -246,8 +277,8 @@ R.setAnimationLoop(ms=>{const t=ms/1000;handStep(ms);
 DATA=(await readHash())||DEMO;
 try{DATA.k==='gal'?buildGal(DATA):buildHolo(DATA)}catch(e){console.error(e);buildHolo(DEMO)}
 if(DATA===DEMO)$('#what').textContent='Nessun oggetto ricevuto da Jarvis: ti mostro una lampada di prova. Afferrala, ruotala ed esplodila con le mani.';
-$('#go').onclick=async()=>{au();$('#go').disabled=true;try{await startHand();$('#start').style.display='none';say(MODE==='gal'?'Galassia pronta. Muovi la mano.':'Ologramma pronto. Pizzica per afferrarlo.')}catch(e){console.warn(e);$('#go').disabled=false;$('#small').textContent=e&&e.name==='NotAllowedError'?'Permesso della fotocamera negato: abilitalo nelle impostazioni del sito, oppure usa dito o mouse.':'Non riesco ad avviare la fotocamera o il riconoscimento della mano. Puoi usare dito o mouse.'}};
-$('#nocam').onclick=()=>{au();$('#start').style.display='none';$('#hint').textContent=matchMedia('(pointer:coarse)').matches?'TRASCINA PER RUOTARE · DOPPIO TOCCO O PULSANTE PER ESPLODERE':'TRASCINA PER RUOTARE · ROTELLA PER ZOOM · DOPPIO CLIC O TASTO E PER ESPLODERE'};
+$('#go').onclick=async()=>{au();SFX.start();$('#go').disabled=true;try{await startHand();$('#start').style.display='none';say(MODE==='gal'?'Galassia pronta. Muovi la mano.':'Ologramma pronto. Pizzica per afferrarlo.')}catch(e){console.warn(e);$('#go').disabled=false;$('#small').textContent=e&&e.name==='NotAllowedError'?'Permesso della fotocamera negato: abilitalo nelle impostazioni del sito, oppure usa dito o mouse.':'Non riesco ad avviare la fotocamera o il riconoscimento della mano. Puoi usare dito o mouse.'}};
+$('#nocam').onclick=()=>{au();SFX.start();$('#start').style.display='none';$('#hint').textContent=matchMedia('(pointer:coarse)').matches?'TRASCINA PER RUOTARE · DOPPIO TOCCO O PULSANTE PER ESPLODERE':'TRASCINA PER RUOTARE · ROTELLA PER ZOOM · DOPPIO CLIC O TASTO E PER ESPLODERE'};
 </script>
 </body>
 </html>
