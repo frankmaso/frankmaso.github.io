@@ -162,8 +162,12 @@ void main(){
 }`,{uniforms:{uSil:{value:1}}}));
 halo.renderOrder=0; globe.add(halo);
 
-const GV=`varying vec3 vL,vN,vW;varying vec2 vU;
-void main(){vL=normal;vU=uv;vN=normalize(mat3(modelMatrix)*normal);vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+// quota reale del terreno → rilievo esagerato, solo nell'ologramma: pianure piatte, altopiani a gradino, montagne alte
+const GV=`varying vec3 vL,vN,vW;varying vec2 vU; uniform sampler2D uBrc; uniform float uReal,uRise;
+void main(){vL=normal;vU=uv;vN=normalize(mat3(modelMatrix)*normal);
+  float h=textureLod(uBrc,uv,1.8).r; h=pow(max(h-.06,0.)/.94,.8);
+  float m=smoothstep(mix(-1.25,1.25,uReal)+.06,mix(-1.25,1.25,uReal)-.06,vN.y);
+  vec4 w=modelMatrix*vec4(position*(1.+h*.145*uRise*(1.-m)),1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const GF=`
 varying vec3 vL,vN,vW;varying vec2 vU; uniform mat3 uRot;
 float land(vec2 u){return smoothstep(.35,.6,texture2D(uBrc,u).g);}
@@ -178,7 +182,18 @@ vec3 holo(vec3 N,vec3 V,float back){
   float grid=max(line(vU.x*24.,.0)*step(abs(lat),1.4),line(vU.y*12.,.0));
   float fr=pow(1.-abs(dot(N,V)),2.6);
   float scan=.86+.14*sin(gl_FragCoord.y*1.4-uT*7.);
-  vec3 c=vec3(.16,.78,1.)*(dots*.95+grid*.2+fr*1.1+.035)+vec3(1.,.72,.34)*city*1.5;
+  // rilievo: luce radente sui versanti, curve di livello, colore che schiarisce con la quota
+  vec2 e=vec2(1.6/2048.,1.6/1024.); float hc=textureLod(uBrc,vU,1.).r, hs=max(textureLod(uBrc,vec2((id.x+.5)/n,(id.y+.5)/rows),1.).r-.05,0.);
+  float hu=textureLod(uBrc,vU+vec2(e.x,0.),1.).r-textureLod(uBrc,vU-vec2(e.x,0.),1.).r, hv=textureLod(uBrc,vU+vec2(0.,e.y),1.).r-textureLod(uBrc,vU-vec2(0.,e.y),1.).r;
+  vec3 n0=normalize(vL), T=normalize(cross(vec3(0.,1.,.0001),n0)), Bt=cross(n0,T);
+  vec3 Nr=normalize(uRot*normalize(n0-(T*hu+Bt*hv)*5.5));
+  float base=dot(N,normalize(vec3(-.7,.55,.45))), sl=dot(Nr,normalize(vec3(-.7,.55,.45)))-base;
+  float hk=clamp((hc-.05)/.8,0.,1.), lv=hc*11., iso=(1.-smoothstep(.5,1.6,min(fract(lv),1.-fract(lv))/max(fwidth(lv),1e-3)))*step(.09,hc)*(1.-smoothstep(.35,.8,fwidth(lv)));
+  float lA=land(vU), relief=clamp(.5+sl*1.5,0.,1.8);
+  vec3 low=vec3(.05,.42,.8), high=vec3(.26,.86,1.), tint=mix(low,high,smoothstep(0.,.75,hk));
+  vec3 terr=tint*lA*(.1+hk*.55)*relief*1.25+tint*iso*.38*relief+vec3(.5,.95,1.)*max(sl,0.)*.6*lA;
+  dots*=mix(.5,.85,smoothstep(0.,.6,hs))*mix(1.,relief,smoothstep(.05,.3,hs));
+  vec3 c=mix(vec3(.12,.66,1.),vec3(.25,.85,1.),hs)*dots*mix(1.,.45,smoothstep(.45,.8,hs))+terr*mix(1.,.35,back)+vec3(.16,.78,1.)*(grid*.2*(1.-lA*.6)+fr*(1.1-.5*lA*hk)+.035)+vec3(1.,.72,.34)*city*1.3;
   return c*scan*mix(1.,.28,back);
 }
 void main(){
@@ -197,13 +212,13 @@ void main(){
   float L=smoothstep(.35,.6,b.g);
   vec3 Nb=normalize(uRot*normalize(n-(T*hu+B*hv)*3.2*L));
   vec2 cu=vU+vec2(uClouds,0.);
-  float cl=smoothstep(.18,.95,texture2D(uBrc,cu).b), sh=smoothstep(.18,.95,texture2D(uBrc,cu+vec2(.0025,-.002)).b);
+  float cl=smoothstep(.46,1.02,texture2D(uBrc,cu).b)*.8, sh=smoothstep(.46,1.02,texture2D(uBrc,cu+vec2(.0025,-.002)).b);
   float nl=dot(Nb,uSun), g=dot(N,uSun), dayk=smoothstep(-.12,.3,g);
   vec3 dayc=toL(texture2D(uDay,vU).rgb); dayc=mix(vec3(dot(dayc,vec3(.3,.6,.1))),dayc,1.02);
   float nv=max(dot(N,V),0.), fr=pow(1.-nv,3.2);
   vec3 c=dayc*(max(nl,0.)*2.7*(1.-sh*.45)+uAmb*.16);
-  vec3 R=normalize(uSun+V); float sp=pow(max(dot(N,R),0.),90.);
-  c+=vec3(1.,.9,.74)*sp*(1.-L)*1.1*(1.-cl);
+  vec3 R=normalize(uSun+V); float sp=pow(max(dot(N,R),0.),170.);
+  c+=vec3(1.,.9,.74)*sp*(1.-L)*.4*(1.-cl);
   c=mix(c,vec3(1.)*(max(g,0.)*2.1+.1)*mix(vec3(1.,.62,.4),vec3(1.),smoothstep(0.,.35,g)),cl*.88);
   vec3 nt=toL(texture2D(uNight,vU).rgb);
   c+=(nt*vec3(1.25,.92,.6)*5.5*(1.-cl*.7)+dayc*.02)*(1.-dayk);
@@ -216,11 +231,11 @@ void main(){
     c+=vec3(.4,.88,1.)*w; h+=vec3(.4,.88,1.)*w;
   }
   vec3 o=mix(h,c,m)+vec3(.5,.92,1.)*sweep;
-  gl_FragColor=vec4(o*vis,mix(.3+.5*hr,1.,m)*vis);
+  gl_FragColor=vec4(o*vis,mix(max(.3+.5*hr,.3+.6*smoothstep(.08,.5,b.r)),1.,m)*vis);
 }`;
-const uRot={value:new THREE.Matrix3()}, sphere=new THREE.SphereGeometry(1,128,80);
-const back=new THREE.Mesh(sphere,mat(GV,GF,{side:THREE.BackSide,defines:{BACK:1},uniforms:{uRot}})); back.renderOrder=1;
-const front=new THREE.Mesh(sphere,mat(GV,GF,{depthWrite:true,uniforms:{uRot}})); front.renderOrder=2;
+const uRot={value:new THREE.Matrix3()}, uRise={value:0}, sphere=new THREE.SphereGeometry(1,384,216);
+const back=new THREE.Mesh(sphere,mat(GV,GF,{side:THREE.BackSide,defines:{BACK:1},uniforms:{uRot,uRise}})); back.renderOrder=1;
+const front=new THREE.Mesh(sphere,mat(GV,GF,{depthWrite:true,uniforms:{uRot,uRise}})); front.renderOrder=2;
 spin.add(back,front);
 
 /* anelli graduati: visibili nell'ologramma e mentre si afferra */
@@ -429,6 +444,7 @@ function step(dt){
   const ready=S.on&&now-S.born>1.3; U.uReal.value+=clamp((S.real&&ready?1:S.real&&!S.on?U.uReal.value:0)-U.uReal.value,-dt/1.1,dt/1.6);
   spin.quaternion.slerp(S.q,e(26)); S.q.normalize(); uRot.value.setFromMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(spin.quaternion));
   U.uClouds.value=now*.0006;
+  uRise.value=S.on?clamp((now-S.born-.35)/1.1,0,1)**2*(3-2*clamp((now-S.born-.35)/1.1,0,1)):uRise.value*.9; // le montagne crescono dopo la nascita
   const R=baseR()*S.scale; globe.position.set(S.pos.x,S.pos.y,0); globe.scale.setScalar(R); globe.visible=u.value>.001;
   halo.material.uniforms.uSil.value=1/Math.sqrt(Math.max(.05,1-(R*R)/(D*D)))*.997;
   U.uGlobe.value.set(S.pos.x/W+.5,S.pos.y/H+.5,Math.max(R/H,.02),cam.aspect);
