@@ -188,8 +188,8 @@ const SFX={
  implode(){sweep(.7,{f:180,f2:3200,v:.2,at:.97,q:1.4,from:.9,to:0});sweep(.7,{f:150,f2:2600,v:.14,at:.97,q:1.4,from:-.9,to:0});setTimeout(()=>thud(0,.38),660)},
  drill(){sweep(.9,{f:160,f2:4200,v:.22,at:.75,type:'lowpass',q:.8,from:-.9,to:.9});osc(48,1,{type:'sawtooth',v:.05,f2:160,at:.6,rev:.3});setTimeout(()=>boom(0,.32),720)},
  rollup(){sweep(.9,{f:4200,f2:160,v:.2,at:.2,type:'lowpass',q:.8,from:.9,to:-.9});setTimeout(()=>thud(0,.25),700)},
- grab(){thud(0,.16)},
- release(){noise(.25,{f:900,f2:260,v:.05,type:'lowpass',rev:.3})},
+ grab(){noise(.12,{f:2600,f2:1900,q:.7,v:.012,at:.03,rev:.15})},
+ release(){noise(.16,{f:1900,f2:1300,q:.7,v:.008,at:.03,rev:.12})},
  hover(){osc(190,.07,{v:.05,f2:150,rev:.2})},
  start(){riser(1.2,.16);setTimeout(()=>boom(0,.38),1150)},
  back(){sweep(.8,{f:2600,f2:140,v:.16,at:.1,type:'lowpass',from:.6,to:-.6});osc(110,1,{v:.18,f2:30,delay:.2,rev:.2})}};
