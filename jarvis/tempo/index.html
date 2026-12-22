@@ -57,14 +57,14 @@ button{font:inherit;cursor:pointer}
  <div id="subs"></div>
  <button class="b" id="play" type="button" aria-pressed="false">▶ SCORRI</button>
 </div>
-<div id="hint">✊ IMPUGNA E GIRA IL POLSO · 120° = UNA VITA INTERA · ORARIO AVANTI, ANTIORARIO INDIETRO · ✋ APRI PER FERMARE</div>
+<div id="hint">✊ IMPUGNA E GIRA IL POLSO · 90° = UNA VITA INTERA · ORARIO AVANTI, ANTIORARIO INDIETRO · ✋ APRI PER FERMARE</div>
 <div id="stage"><span id="when">ORA ZERO</span><b id="ph">SEME</b></div>
 <div id="tl" role="slider" aria-label="Linea del tempo" aria-valuemin="0" aria-valuemax="100" tabindex="0"><i></i><em></em><s></s></div>
 <div id="pip"><video id="vid" playsinline muted></video><canvas id="sk"></canvas></div>
 <div id="start"><div>
  <h1>CONTROLLO<br>DEL TEMPO</h1>
  <div style="letter-spacing:.4em;color:var(--c);font-size:13px">JARVIS</div>
- <p>Chiudi la mano come se impugnassi una manopola davanti alla fotocamera e girala: in senso orario il tempo va avanti, in senso antiorario torna indietro. Basta un terzo di giro del polso (120°) per attraversare tutta la vita, in un solo movimento. Apri la mano per lasciare la manopola.</p>
+ <p>Chiudi la mano come se impugnassi una manopola davanti alla fotocamera e girala: in senso orario il tempo va avanti, in senso antiorario torna indietro. Basta un quarto di giro del polso (90°) per attraversare tutta la vita, in un solo movimento. Apri la mano per lasciare la manopola.</p>
  <p style="font-size:13px">Scegli in alto un fiore, un albero, una mela o una candela.</p>
  <div class="row"><button class="b" id="go" type="button">▶ ATTIVA LA FOTOCAMERA</button><button class="b" id="nocam" type="button">USA DITO O MOUSE</button></div>
  <div id="prog"><i></i></div>
@@ -417,7 +417,7 @@ SUBJ.stagioni={nome:'STAGIONI',view:[38,14,4],unit:'mesi',span:12,phases:[[0,'IN
   this.tick=tt=>{gU.value=tt;if(fall>0){const a=fgeo.attributes.position.array;for(let i=0;i<NSF;i++){a[i*3+1]-=.035+(i%7)*.004;a[i*3]+=Math.sin(tt+i)*.01;if(a[i*3+1]<.8)a[i*3+1]=22}fgeo.attributes.position.needsUpdate=true}}}};
 
 /* ---------- tempo: valore 0..1, fase corrente, quadrante ---------- */
-const GIRO=Math.PI*2/3; // 120° di polso = ciclo completo
+const GIRO=Math.PI/2; // 90° di polso = ciclo completo
 const TM={t:0,v:0,goal:null,play:false,held:false,lastPh:''};
 function choose(k){cur=SUBJ[k];clearRoot();cur.build.call(cur);TM.t=0;TM.v=0;cur.set(0);document.querySelectorAll('#subs .b').forEach(b=>b.classList.toggle('on',b.dataset.k===k));ticks();SFX.sweep&&SFX.sweep()}
 $('#subs').innerHTML=Object.entries(SUBJ).map(([k,s])=>`<button class="b" type="button" data-k="${k}">${s.nome}</button>`).join('');
@@ -490,7 +490,7 @@ let yaw=.6;R.setAnimationLoop(ms=>{const tt=ms/1000;handStep(ms);
  cur.tick&&cur.tick(tt);stepFall(tt);hud();dialDraw();composer.render()});
 const q=new URLSearchParams(location.hash.slice(1)).get('s');choose(SUBJ[q]?q:'fiore');
 $('#go').onclick=async()=>{au();$('#go').disabled=true;try{await startHand();$('#start').style.display='none'}catch(e){$('#go').disabled=false;$('#small').textContent=e&&e.name==='NotAllowedError'?'Permesso della fotocamera negato: abilitalo nelle impostazioni del sito, oppure usa dito o mouse.':'Non riesco ad avviare la fotocamera: puoi usare dito o mouse.'}};
-$('#nocam').onclick=()=>{au();$('#start').style.display='none';$('#hint').textContent=matchMedia('(pointer:coarse)').matches?'UN TERZO DI GIRO DEL DITO ATTORNO AL CENTRO = UNA VITA INTERA · OPPURE TRASCINA LA LINEA DEL TEMPO':'UN TERZO DI GIRO ATTORNO AL CENTRO = UNA VITA INTERA · ROTELLA · FRECCE ← →'};
+$('#nocam').onclick=()=>{au();$('#start').style.display='none';$('#hint').textContent=matchMedia('(pointer:coarse)').matches?'UN QUARTO DI GIRO DEL DITO ATTORNO AL CENTRO = UNA VITA INTERA · OPPURE TRASCINA LA LINEA DEL TEMPO':'UN QUARTO DI GIRO ATTORNO AL CENTRO = UNA VITA INTERA · ROTELLA · FRECCE ← →'};
 </script>
 </body>
 </html>
