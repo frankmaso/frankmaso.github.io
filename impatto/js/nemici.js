@@ -1,8 +1,8 @@
 // Avversari: automi da combattimento fatti di pezzi. Avanzano sfondando ciò che trovano, caricano il colpo e
 // quando cedono si smontano in pezzi che finiscono nella fisica della scena.
 import * as THREE from 'three';
-import {clamp,lerp,rand,V} from './util.js?v=202612211412';
-import {sfx} from './audio.js?v=202612211412';
+import {clamp,lerp,rand,V} from './util.js?v=202612221222';
+import {sfx} from './audio.js?v=202612221222';
 
 const hsl=(h,s,l)=>new THREE.Color().setHSL(h,s,l);
 export const TIPI={

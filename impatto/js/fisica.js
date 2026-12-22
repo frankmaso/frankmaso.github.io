@@ -2,8 +2,8 @@
 // Un pezzo è "statico" finché fa parte di una struttura appoggiata a terra; quando si stacca entra in un corpo rigido
 // (anche composto da più pezzi: un pezzo di muro, un albero tagliato) che cade, rimbalza e si rompe all'impatto.
 import * as THREE from 'three';
-import {RoundedBoxGeometry} from './RoundedBoxGeometry.js?v=202612211412';
-import {clamp,rand,V,mkCanvas,fbm2,noise2} from './util.js?v=202612211412';
+import {RoundedBoxGeometry} from './RoundedBoxGeometry.js?v=202612221222';
+import {clamp,rand,V,mkCanvas,fbm2,noise2} from './util.js?v=202612221222';
 
 /* ---------------- materiali ---------------- */
 export const MAT={

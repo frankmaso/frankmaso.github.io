@@ -1,6 +1,6 @@
 // Effetti: polvere, schegge, scintille, lampi d'impatto, onde d'aria, scie dei fendenti, onde a terra
 import * as THREE from 'three';
-import {clamp,rand,V,dotTex,smokeTex} from './util.js?v=202612211412';
+import {clamp,rand,V,dotTex,smokeTex} from './util.js?v=202612221222';
 
 class Cloud{
   constructor(scene,n,additive,texture){this.n=n;this.i=0;

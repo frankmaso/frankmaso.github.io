@@ -1,7 +1,7 @@
 // Risoluzione dei colpi: dal gesto (o dal mouse) al punto colpito, e da lì a crolli, tagli, schegge e avversari
 import * as THREE from 'three';
-import {clamp,rand,V} from './util.js?v=202612211412';
-import {sfx} from './audio.js?v=202612211412';
+import {clamp,rand,V} from './util.js?v=202612221222';
+import {sfx} from './audio.js?v=202612221222';
 
 export const COLPI={
   pugno:{nome:'Pugno',gesto:'Pugno chiuso spinto di scatto verso la webcam',mouse:'Clic sinistro'},

@@ -1,7 +1,7 @@
 // Mani articolate e avambracci in coordinate di camera.
 import * as THREE from 'three';
-import {RoundedBoxGeometry} from './RoundedBoxGeometry.js?v=202612211412';
-import {clamp,lerp,V} from './util.js?v=202612211412';
+import {RoundedBoxGeometry} from './RoundedBoxGeometry.js?v=202612221222';
+import {clamp,lerp,V} from './util.js?v=202612221222';
 
 const ease=t=>1-Math.pow(1-clamp(t,0,1),3);
 // profilo di un colpo: 0 → 1 (estensione) → 0, con una breve tenuta

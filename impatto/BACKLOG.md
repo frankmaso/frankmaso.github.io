@@ -1,5 +1,25 @@
 # Impatto: backlog
 
+## Versione 1.2 · Colpi verso lo schermo più tolleranti (22/12/2026)
+
+**Problema segnalato:** con la 1.1 il movimento verso lo schermo spesso non veniva letto.
+Cause trovate in `js/gesti.js` (1.1): serviva una posa ferma e riconosciuta prima di ogni colpo
+(un pugno letto "mezzo chiuso" o "coppa" non armava mai il colpo); un pugno che si sposta anche
+di lato veniva scartato come "Gesto incerto"; se la webcam perdeva la mano a metà scatto il colpo
+veniva cancellato; la misura usava solo la velocità su 0.13 s.
+
+Cosa cambia nella 1.2:
+- basta un attimo di quiete (anche un fotogramma) prima del colpo; qualsiasi mano non aperta conta come pugno;
+- il colpo si misura in modo cumulativo dall'ultima posizione ferma: crescita della mano (avvicinamento) e spostamento;
+- pugno/palmo vincono se la mano è cresciuta in modo chiaro, anche con deriva laterale;
+- se la mano sparisce o salta a metà colpo, il colpo parte con le misure raccolte fino a lì;
+- un colpo quasi completo vale anche se la mano si ferma prima della soglia;
+- il ritorno in posizione dopo un colpo laterale non genera un colpo opposto (finché la mano non resta ferma 0.35 s);
+- gesti diagonali a pugno non sono più scartati: diventano gancio o montante/martello secondo l'asse prevalente.
+
+Prove: `node tests/gesti.mjs` (65 traiettorie a 15/24/30/60 fps, incluse mano persa, pugno corto, ritorni).
+Da verificare con webcam reale: falsi colpi quando la mano esce dall'inquadratura o si riposiziona in fretta.
+
 ## Versione 1.1 · Allenamento con webcam
 
 In Cortile libero, attivare Allenamento guidato. Partire con le mani sui rispettivi lati.

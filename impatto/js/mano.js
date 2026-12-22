@@ -1,9 +1,9 @@
-import {slot,assign,sample} from './gesti.js?v=202612211412';
+import {slot,assign,sample,expire,drain} from './gesti.js?v=202612221222';
 // Riconoscimento della mano (motore di Aura/Starblade: MediaPipe, calibrazione, controllo della webcam)
 // più un riconoscitore di COLPI basato sul movimento: pugno, palmo, fendente, montante, gancio, martello.
-import {clamp,lerp,$} from './util.js?v=202612211412';
-import {sfx} from './audio.js?v=202612211412';
-import {store} from './stato.js?v=202612211412';
+import {clamp,lerp,$} from './util.js?v=202612221222';
+import {sfx} from './audio.js?v=202612221222';
+import {store} from './stato.js?v=202612221222';
 
 // librerie MediaPipe: nella cartella del gioco, oppure quelle già pubblicate con Aura sullo stesso sito
 const VENDORS=[window.IMPATTO_VENDOR,new URL('vendor/mediapipe',location.href).href,new URL('../aura/vendor/mediapipe',location.href).href,'https://frankmaso.github.io/aura/vendor/mediapipe','https://frankmaso.github.io/starblade/vendor/mediapipe'].filter(Boolean);
@@ -93,6 +93,8 @@ function processHands(res,now=performance.now()/1000){
     return h;
   }).filter(h=>h.size>.018 && Number.isFinite(h.cr));
   if(Calib.active){Calib.feed(hs);I.status='calibrazione';return}
+  // colpi chiusi perché la mano è sparita a metà scatto (immagine mossa)
+  for(const ev of expire(I.slots,now))emit({...ev,webcam:true,...toScreen(ev.x,ev.y)},now);
   if(!hs.length){
     I.guard=false;I.gc=0;
     if(now-I.last>.1){I.seen=false;I.n=0;I.hands=[];I.status='Mano non vista';chips([])}
@@ -100,19 +102,18 @@ function processHands(res,now=performance.now()/1000){
   }
   I.last=now;I.seen=true;I.n=hs.length;
   assign(hs,I.slots,now);
+  for(const ev of drain())emit({...ev,webcam:true,...toScreen(ev.x,ev.y)},now);
   I.hands=hs.sort((a,b)=>a.slot-b.slot);
   for(const h of hs){
     const sl=I.slots[h.slot],ev=sample(h,sl,now,sens.v);
-    h.shape=sl.ready?sl.pose:h.st==='open'?(h.nz<.42?'taglio':'open'):'fist';
+    h.shape=sl.pose||'fist';
     if(ev)emit({...ev,webcam:true,...toScreen(h.cx,h.cy)},now);
-    h.hint=now<sl.feedbackEnd?sl.feedback:sl.ready?
-      {fist:'Pugno',taglio:'Taglio',open:'Palmo'}[sl.pose]:
-      h.st==='mid'||h.st==='grip'?'Apri o chiudi':h.st==='open'&&h.nz>=.42&&h.nz<=.64?'Ruota la mano':'Stabilizza';
+    h.hint=now<sl.feedbackEnd?sl.feedback:{fist:'Pugno',taglio:'Taglio',open:'Palmo'}[h.shape];
   }
   const [a,b]=hs;
   const guard=b && a.cy<.62 && b.cy<.62 &&
     Math.hypot((a.cx-b.cx)*asp,a.cy-b.cy)<1.6*(a.size+b.size) &&
-    hs.every(h=>h.st==='fist' && I.slots[h.slot].ready && I.slots[h.slot].v<.43);
+    hs.every(h=>h.st!=='open' && I.slots[h.slot].v<.43);
   I.gc=guard?(I.gc||now):0;
   I.guard=!!guard && now-I.gc>=.065;
   chips(hs);
