@@ -467,7 +467,7 @@ function handStep(now){if(!HAND.active)return;const v=$('#vid');if(v.readyState<
  const ang=Math.atan2(L[17].y-L[5].y,(1-L[17].x)-(1-L[5].x));
  if(open){if(TM.held)SFX.release();TM.held=false;TM.goal=null;HAND.a0=null;if(!openT)openT=now}else{openT=0;if(!TM.held){TM.held=true;SFX.grab();TM.play=false;TM.v=0;$('#play').classList.remove('on');HAND.cum=0;HAND.t0=TM.t;HAND.a0=ang}
   // mezzo giro del polso (180°) = ciclo di vita completo, in un unico movimento
-  let da=ang-HAND.a0;if(da>Math.PI)da-=Math.PI*2;if(da<-Math.PI)da+=Math.PI*2;HAND.a0=ang;if(Math.abs(da)>.003)HAND.cum+=da;TM.goal=clamp(HAND.t0+HAND.cum/GIRO,0,1);HAND.ang=HAND.cum}}
+  let da=ang-HAND.a0;if(da>Math.PI)da-=Math.PI*2;if(da<-Math.PI)da+=Math.PI*2;const kS=clamp(.12+Math.abs(da)*4,.12,.6);da*=kS;HAND.a0+=da;if(Math.abs(da)>.0025)HAND.cum+=da;TM.goal=clamp(HAND.t0+HAND.cum/GIRO,0,1);HAND.ang=HAND.cum}}
 const sk=$('#sk'),sg=sk.getContext('2d'),HC=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 function drawSkel(Ls){sk.width=sk.clientWidth;sk.height=sk.clientHeight;sg.clearRect(0,0,sk.width,sk.height);sg.strokeStyle=TM.held?'#ffc04a':'#62e3ff';sg.lineWidth=2;Ls.forEach(lm=>HC.forEach(([a,b])=>{sg.beginPath();sg.moveTo(lm[a].x*sk.width,lm[a].y*sk.height);sg.lineTo(lm[b].x*sk.width,lm[b].y*sk.height);sg.stroke()}))}
 
@@ -485,7 +485,7 @@ $('#back').onclick=goBack;function goBack(){try{HAND.stream&&HAND.stream.getTrac
 /* ---------- ciclo ---------- */
 function resize(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);composer.setSize(w,h);composer.setPixelRatio(DPR);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',resize);resize();
 let yaw=.6;R.setAnimationLoop(ms=>{const tt=ms/1000;handStep(ms);
- if(TM.play)TM.v=.0018;if(TM.goal!=null){const d=TM.goal-TM.t;if(Math.abs(d)>1e-4)setT(TM.t+d*.35);else SFX.flow(0)}else if(Math.abs(TM.v)>1e-5){setT(TM.t+TM.v);if(!TM.play)TM.v*=.88}else SFX.flow(0);
+ if(TM.play)TM.v=.0018;if(TM.goal!=null){const d=TM.goal-TM.t;if(Math.abs(d)>1e-4)setT(TM.t+d*.16);else SFX.flow(0)}else if(Math.abs(TM.v)>1e-5){setT(TM.t+TM.v);if(!TM.play)TM.v*=.88}else SFX.flow(0);
  yaw+=.0018;const[vd,vh,vl]=cur.view,dist=vd/Math.min(1,innerWidth/innerHeight*1.15),yw=cur.fixed?0:yaw;cam.position.set(Math.sin(yw)*dist,vh,Math.cos(yw)*dist);cam.lookAt(0,vl,0);
  cur.tick&&cur.tick(tt);stepFall(tt);hud();dialDraw();composer.render()});
 const q=new URLSearchParams(location.hash.slice(1)).get('s');choose(SUBJ[q]?q:'fiore');
